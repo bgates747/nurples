@@ -113,12 +113,12 @@ def cohort(rows):
                 additional_edges=dict(missed))
 
 
-def summarize_deadlines(data, control=None, *, list_dense_misses=False):
+def summarize_deadlines(data, control=None, *, list_dense_misses=False, sd256=False):
     if len(data) < 33 or data[:4] != b"EDL1" or (len(data)-33) % 10:
         raise ValueError("not an EDL1 deadline report")
     rows = list(iter_unpack("<H8B", data[33:]))
     eps = b"EPS1" + data[4:33] + b"".join(data[i:i+6] for i in range(33, len(data), 10))
-    workload = pose_summary(eps, "native-direct")
+    workload = pose_summary(eps, "native-direct", expected_refills=3583 if sd256 else 895)
     result = dict(all=cohort(rows), dense=cohort([r for r in rows if r[3] >= 8]),
                   light=cohort([r for r in rows if r[3] < 8]), eligible_poses=workload["poses"],
                   eligible_pose_sends=workload["pose_sends"], sd_read_ms=workload["read_ms"])
@@ -129,11 +129,23 @@ def summarize_deadlines(data, control=None, *, list_dense_misses=False):
             for i, (sd, t, f, p, s, a, b, c, flags) in enumerate(rows, 1) if p >= 8 and t > 1
             for edges in [_phases(t, (a, b, c), flags)]]
     if control is not None:
+        if sd256:
+            # Compare against the instrumented 1 KiB arm itself. A refill
+            # at the head of every four rows becomes every row except the last.
+            if control[:4] != b"EDL1":
+                raise ValueError("single-row comparison requires the instrumented control")
+            summarize_deadlines(control)
+            control = b"EPS1" + control[4:33] + b"".join(control[i:i+6] for i in range(33,len(control),10))
         baseline = pose_summary(control, "native-direct")
         plain = list(iter_unpack("<H4B", control[33:]))
-        if [(r[2] & 1, r[3], r[4]) for r in plain] != [(r[2] & 1, r[3], r[4]) for r in rows]:
+        want = [i for i,r in enumerate(plain) if r[2]&1]
+        if sd256:
+            if want != list(range(want[0], want[0]+4*895, 4)):
+                raise ValueError("unexpected control refill cadence")
+            want = list(range(want[0], want[0]+3583))
+        if want != [i for i,r in enumerate(rows) if r[2]&1] or [r[3:5] for r in plain] != [r[3:5] for r in rows]:
             raise ValueError("control/observer per-update refill or pose workload differs")
-        result["uninstrumented_control"] = {k: baseline[k] for k in ("skipped", "vblanks", "updates",
+        result["instrumented_1k_control" if sd256 else "uninstrumented_control"] = {k: baseline[k] for k in ("skipped", "vblanks", "updates",
                                                                        "at_least_eight_poses")}
     return result
 
@@ -143,7 +155,8 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("--control", type=Path, help="optional uninstrumented direct EPS1 report")
     parser.add_argument("--list-dense-misses", action="store_true", help="include individual late dense updates")
+    parser.add_argument("--sd256", action="store_true", help="single-row read arm; --control takes the baseline EDL1")
     args = parser.parse_args()
     print(json.dumps(summarize_deadlines(args.report.read_bytes(),
                                          args.control.read_bytes() if args.control else None,
-                                         list_dense_misses=args.list_dense_misses), indent=2))
+                                         list_dense_misses=args.list_dense_misses, sd256=args.sd256), indent=2))

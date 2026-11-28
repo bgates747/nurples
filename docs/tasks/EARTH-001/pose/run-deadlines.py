@@ -15,6 +15,11 @@ from nurples_tools.earth_deadlines import summarize_deadlines
 r.OUT = r.ROOT / ".build/earth-deadlines-r01/bench-01"
 job = here / "olimex-deadlines-r01.json"
 pin = "902794dae2cded398af630020f847ad676d34ea0724b435d73c6f60464b8cfc8"
+sd256 = sys.argv[1:] == ["--sd256"]
+if sd256:
+    r.OUT = r.ROOT / ".build/earth-deadlines-sd256-r01/bench-01"
+    job = here / "olimex-deadlines-sd256-r01.json"
+    pin = "ec44e38d6779a0dba960227ebdfc0e8a20d77565bc269332a1c3f1237493411c"
 reference = r.ROOT / ".build/earth-pose-r03/bench-uart-01"
 read, record, need = suite.read, suite.record, suite.need
 need(Path.cwd().resolve() == r.BENCH.resolve() and
@@ -22,7 +27,7 @@ need(Path.cwd().resolve() == r.BENCH.resolve() and
 ready = read(r.OUT / "operator-ready.json")
 need(ready["ready"] and ready["operator_thread"] == r.OWNER and ready["revision"] == r.REV, "Not ready")
 resume = sys.argv[1:] == ["--after-smith-reset"]
-need(resume or len(sys.argv) == 1, "Unknown argument")
+need(resume or sd256 or len(sys.argv) == 1, "Unknown argument")
 if resume:
     suite.joined("stage")
     need(read(r.OUT / "suite.log.terminal.json")["returncode"] == 1
@@ -36,7 +41,35 @@ for phase in (("run-direct", "handback") if resume else ("stage", "run-direct", 
     dest = r.OUT / phase
     need(not dest.exists(), "Refusing replay: " + phase)
     if phase == "run-direct" and not resume:
-        r.reset("direct", config, kit)
+        if sd256:
+            # Use the original verified pulse and readiness predicate. The reset
+            # adapter is also the serial port, so capture from pulse release,
+            # not by opening a competing handle before reset.
+            from unittest.mock import patch
+            from time import monotonic
+            import json
+            import reset_agon
+            wait, status = r.bench.wait_boot, reset_agon.status
+
+            def observed_wait(url, boot, timeout):
+                port = read(config["reset_config"])["stable_port"]
+                folder = r.OUT / "reset-direct"
+                with r.bench.open_passive_serial(port, timeout=0) as rx, (folder / "boot.bin").open("xb") as raw, (
+                        folder / "boot.jsonl").open("x", buffering=1) as log:
+                    def sample(address):
+                        try:
+                            value = status(address)
+                            return value
+                        finally:
+                            raw.write(rx.read(min(rx.in_waiting, 65536)))
+                            print(json.dumps([monotonic(), raw.tell(), locals().get("value")]), file=log)
+                    with patch.object(reset_agon, "status", sample):
+                        return wait(url, boot, timeout)
+
+            with patch.object(r.bench, "wait_boot", observed_wait):
+                r.reset("direct", config, kit)
+        else:
+            r.reset("direct", config, kit)
     subprocess.run([sys.executable, str(r.RUNNER), "--job", str(job), "--sha256", pin,
                     "--config", str(r.CONFIG), "--out", str(r.OUT), "--operator", r.OWNER, phase], check=True)
     suite.joined(phase)
@@ -44,8 +77,9 @@ for phase in (("run-direct", "handback") if resume else ("stage", "run-direct", 
         raw = (dest / "results/DEADLINE.BIN").read_bytes()
         receipt = read(dest / "sd-collect-01.receipt.json")
         need(receipt["bytes"] == len(raw) and receipt["payload_carrier"] == "uart", "Collection mismatch")
-        stats = summarize_deadlines(raw, (reference / "run-native-direct/results/POSE.BIN").read_bytes(),
-                                    list_dense_misses=True)
+        ref_report = (r.ROOT / ".build/earth-deadlines-r01/bench-01/run-direct/results/DEADLINE.BIN"
+                      if sd256 else reference / "run-native-direct/results/POSE.BIN")
+        stats = summarize_deadlines(raw, ref_report.read_bytes(), list_dense_misses=True, sd256=sd256)
         serial = (dest / "results/vdp-usb.bin").read_bytes()
         need(re.findall(rb"Skipped / VBlanks:\s*(\d+)\s*/\s*(\d+)", serial) ==
              [tuple(str(stats["all"][k]).encode() for k in ("skipped", "vblanks"))], "Serial mismatch")
