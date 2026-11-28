@@ -1,0 +1,29 @@
+{
+  "schema": 3,
+  "transfer": "uart",
+  "namespace": "earth-dl-sync-a-r01",
+  "firmware": {},
+  "preserve": {
+    "/autoexec.txt": "ed403e17f90a22c634afa0de3cad65451bc52da86bde6da084abe42fac3b7c64",
+    "/emos/sdserve.bin": "98492acc7dcd29e484ef76c69026e8801375738c33c617ba61a94d8481151f08"
+  },
+  "fixtures": [
+    {
+      "id": "sync",
+      "cwd": "/test/earth-dl-sync-a-r01/sync",
+      "sd_program": "/test/earth-dl-sync-a-r01/sync/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-sync-aligned-r01/nurples.bin",
+        "bytes": 144431,
+        "sha256": "af2189f862d02a225a150d60454e58d325e6aefff8c261dd7e3d0e76cd08cabe"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-dl-sync-a-r01/sync/DEADLINE.BIN"
+      ]
+    }
+  ]
+}

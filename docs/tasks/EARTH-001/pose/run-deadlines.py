@@ -31,6 +31,12 @@ if sd256:
     job = here / "olimex-deadlines-sd256-r01.json"
     pin = "ec44e38d6779a0dba960227ebdfc0e8a20d77565bc269332a1c3f1237493411c"
 reference = r.ROOT / ".build/earth-pose-r03/bench-uart-01"
+sync = sys.argv[1:] == ["--aligned-sync"]
+if sync:
+    sd512 = True
+    r.OUT = r.ROOT / ".build/earth-deadlines-sync-aligned-r01/bench-01"
+    job = here / "olimex-deadlines-sync-aligned-r01.json"
+    pin = "00f276a22588a698cb4bcc4048779c853b3826c8d00466c22088907c12090ddc"
 read, record, need = suite.read, suite.record, suite.need
 need(Path.cwd().resolve() == r.BENCH.resolve() and
      subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() == r.REV, "Checkout changed")
@@ -47,6 +53,8 @@ if resume:
 phases = ("stage", "run-sd512", "run-sd256", "handback") if aligned else (
     ("run-direct", "handback") if resume else ("stage", "run-direct", "handback"))
 for phase in phases:
+    if sync and phase == "run-direct":
+        phase = "run-sync"
     if aligned:
         sd512, sd256 = phase == "run-sd512", phase == "run-sd256"
     r.custody()
@@ -95,8 +103,10 @@ for phase in phases:
                       if sd256 or sd512 else reference / "run-native-direct/results/POSE.BIN")
         if aligned:
             ref_report = r.ROOT / f".build/earth-deadlines-{phase[4:]}-r01/bench-01/run-direct/results/DEADLINE.BIN"
+        if sync:
+            ref_report = r.ROOT / ".build/earth-deadlines-aligned-r01/bench-01/run-sd512/results/DEADLINE.BIN"
         stats = summarize_deadlines(raw, ref_report.read_bytes(), list_dense_misses=True, sd256=sd256,
-                                    sd512=sd512, aligned=aligned)
+                                    sd512=sd512, aligned=aligned or sync, sync=sync)
         serial = (dest / "results/vdp-usb.bin").read_bytes()
         need(re.findall(rb"Skipped / VBlanks:\s*(\d+)\s*/\s*(\d+)", serial) ==
              [tuple(str(stats["all"][k]).encode() for k in ("skipped", "vblanks"))], "Serial mismatch")
