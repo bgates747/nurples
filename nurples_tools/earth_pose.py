@@ -11,14 +11,14 @@ POSE_ARMS = ("direct", "sync", "async", "golem", "native-direct", "native")
 DIRECT_ARMS = ("direct", "native-direct")
 
 
-def pose_summary(data, arm):
+def pose_summary(data, arm, *, expected_refills=895, expected_offset=72):
     """Require the *actual* frame rows to reconcile exactly to the level totals."""
     if len(data) < 33 or data[:4] != b"EPS1" or (len(data) - 33) % 6:
         raise ValueError("invalid pose report")
     rows = list(iter_unpack("<HBBBB", data[33:]))
     plain = b"EFT1" + data[4:33] + b"".join(
         data[i:i+4] for i in range(33, len(data), 6))
-    result = summarize(plain, 72)
+    result = summarize(plain, expected_offset)
     if result["updates"] != 4544:
         raise ValueError("not a complete Earth run")
     if arm not in POSE_ARMS or any(
@@ -28,8 +28,8 @@ def pose_summary(data, arm):
     if not any(p >= 8 for _, _, _, p, _ in rows):
         raise ValueError("dense formation never ran")
     reads = sorted(d / 72 for d, _, f, _, _ in rows if f == 3)
-    if result["refill"]["updates"] != 895 or len(reads) < 2:
-        raise ValueError("incomplete 895-refill workload or insufficient valid samples")
+    if result["refill"]["updates"] != expected_refills or len(reads) < 2:
+        raise ValueError(f"incomplete {expected_refills}-refill workload or insufficient valid samples")
     result["read_ms"] = dict(n=len(reads), min=reads[0], mean=mean(reads), sd=stdev(reads),
                               median=median(reads),
                               **{k: reads[ceil(q*len(reads))-1] for k, q in (
@@ -96,7 +96,7 @@ def configure_pose(src, arm, root=None, output=None):
         sdk = root.parent / "agon-vdplet/tools/build_module.py"
         subprocess.run([sys.executable, str(sdk), str(root/"docs/tasks/EARTH-001/pose/native.c"),
                         "--output", str(output/"sdk"), "--name", "nurples-pose",
-                        "--build-id", "0x4e505331", "--capabilities", "5"], check=True)
+                        "--build-id", "0x4e505332", "--capabilities", "5"], check=True)
         shutil.copyfile(output/"sdk/nurples-pose.vdpl", src/"pose.vdpl")
         edit(src, "sprites.inc", '    include "earth_pose.inc"', '    include "earth_pose_native.inc"')
         edit(src, "earth_pose_packed.inc", "    ld hl,pose_frame_n",

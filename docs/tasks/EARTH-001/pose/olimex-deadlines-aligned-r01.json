@@ -1,0 +1,46 @@
+{
+  "schema": 3,
+  "transfer": "uart",
+  "namespace": "earth-dl-aligned-r01",
+  "firmware": {},
+  "preserve": {
+    "/autoexec.txt": "ed403e17f90a22c634afa0de3cad65451bc52da86bde6da084abe42fac3b7c64",
+    "/emos/sdserve.bin": "98492acc7dcd29e484ef76c69026e8801375738c33c617ba61a94d8481151f08"
+  },
+  "fixtures": [
+    {
+      "id": "sd512",
+      "cwd": "/test/earth-dl-aligned-r01/sd512",
+      "sd_program": "/test/earth-dl-aligned-r01/sd512/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-aligned-r01/512/nurples.bin",
+        "bytes": 144408,
+        "sha256": "3a1812584a1fa0c3d77e14538baa3a5cdf11614e29e62fa167c899de924a7620"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-dl-aligned-r01/sd512/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "sd256",
+      "cwd": "/test/earth-dl-aligned-r01/sd256",
+      "sd_program": "/test/earth-dl-aligned-r01/sd256/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-aligned-r01/256/nurples.bin",
+        "bytes": 144408,
+        "sha256": "e0901f7f58a550da306b21c2bc53dd47f87abc2ec91fe2b346bd0363a258dcff"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-dl-aligned-r01/sd256/DEADLINE.BIN"
+      ]
+    }
+  ]
+}

@@ -54,7 +54,8 @@ def check_assets() -> None:
 
 
 def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=False, spawn_review=False,
-             test_game=False, batch=0, auto_pair=False, frame_trace=False, pose=None, pose_cost=False) -> None:
+             test_game=False, batch=0, auto_pair=False, frame_trace=False, pose=None, pose_cost=False,
+             native_smoke=False, deadlines=False, sd_read_bytes=1024) -> None:
     registry(PROJECT_ROOT)
     assembler = shutil.which("ez80asm") or str(
         Path.home() / ".local/bin/ez80asm"
@@ -78,6 +79,13 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
         output = output / "frame-trace"
     if pose:
         output = PROJECT_ROOT / (".build/earth-pose-cost-r02" if pose_cost else ".build/earth-pose-r02") / pose
+    if pose == "native":
+        output = PROJECT_ROOT / ".build/earth-pose-r03" / ("smoke" if native_smoke else "native")
+    if deadlines:
+        if sd_read_bytes not in (256, 512, 1024):
+            raise ValueError("unsupported deadline SD read size")
+        suffix = "" if sd_read_bytes == 1024 else f"-sd{sd_read_bytes}"
+        output = PROJECT_ROOT / f".build/earth-deadlines{suffix}-r01"
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="nurples-assemble-") as temp_dir:
         staged_asm = Path(temp_dir) / "asm"
@@ -189,6 +197,25 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
         if pose:
             from nurples_tools.earth_pose import configure_pose
             configure_pose(staged_asm, pose, PROJECT_ROOT, output)
+            if deadlines:
+                from nurples_tools.earth_deadlines import BASELINE, configure_deadlines
+                subprocess.run([assembler, "nurples.asm", "directbase.bin"], cwd=staged_asm, check=True)
+                if sha256((staged_asm / "directbase.bin").read_bytes()).hexdigest() != BASELINE:
+                    raise RuntimeError("Deadline probes require the exact R03 direct comparison binary")
+                configure_deadlines(staged_asm)
+                if sd_read_bytes != 1024:
+                    from nurples_tools.loading_music import edit
+                    n = sd_read_bytes // 256
+                    for old, new in (("ld bc,1024", f"ld bc,{sd_read_bytes}"), ("ld a,4\n", f"ld a,{n}\n"),
+                                     ("ld de,4\n", f"ld de,{n}\n")):
+                        edit(staged_asm, "earth_batch.inc", old, new)
+            if native_smoke:
+                from nurples_tools.loading_music import edit
+                edit(staged_asm, "presentation_flow_states.inc", "    call game_new_session_init",
+                     "    jp native_visual_smoke")
+                edit(staged_asm, "earth_pose_native.inc", "native_buffers_end:",
+                     'native_buffers_end:\n    include "earth_pose_smoke.inc"')
+                edit(staged_asm, "nurples.asm", "    call bench_save", "    call native_smoke_report")
             if pose_cost:
                 from nurples_tools.pose_cost import configure_cost
                 configure_cost(staged_asm, pose)
@@ -263,6 +290,10 @@ def main() -> None:
     actions.add_argument("--earth-frame-trace", action="store_true", help="Earth A/B with one timing row per update")
     from nurples_tools.earth_pose import POSE_ARMS
     actions.add_argument("--earth-pose", choices=POSE_ARMS, help="matched full-Earth pose transport fixture")
+    actions.add_argument("--earth-native-smoke", action="store_true", help="one visible acknowledged pose, no timing run")
+    actions.add_argument("--earth-deadlines", action="store_true", help="exclusive VBlank phase trace of the direct control")
+    actions.add_argument("--earth-deadlines-sd256", action="store_true", help="same EDL1 trace, one SD row per streamed update")
+    actions.add_argument("--earth-deadlines-sd512", action="store_true", help="same EDL1 trace, two SD rows every other update")
     actions.add_argument("--earth-pose-cost", choices=("direct", "sync", "golem"),
                          help="separate sparse CPU-side pose and MOS-call timing observer")
     actions.add_argument("--test-game", action="store_true", help="ordinary gameplay with D-to-die")
@@ -273,14 +304,19 @@ def main() -> None:
 
     if args.assets:
         build_assets()
+    elif args.earth_deadlines or args.earth_deadlines_sd256 or args.earth_deadlines_sd512:
+        assemble(earth_jit=True, pace="bombing", test_game=True, batch=256, auto_pair=True,
+                 frame_trace=True, pose="native-direct", deadlines=True,
+                 sd_read_bytes=256 if args.earth_deadlines_sd256 else 512 if args.earth_deadlines_sd512 else 1024)
     elif args.check:
         check_assets()
     elif args.scanout_fixture:
         assemble(scanout_fixture=True)
-    elif args.earth_auto_pair or args.earth_frame_trace or args.earth_pose or args.earth_pose_cost:
+    elif args.earth_auto_pair or args.earth_frame_trace or args.earth_pose or args.earth_pose_cost or args.earth_native_smoke:
         assemble(earth_jit=True, pace="bombing", test_game=True, batch=256, auto_pair=True,
-                 frame_trace=bool(args.earth_frame_trace or args.earth_pose or args.earth_pose_cost),
-                 pose=args.earth_pose or args.earth_pose_cost, pose_cost=bool(args.earth_pose_cost))
+                 frame_trace=bool(args.earth_frame_trace or args.earth_pose or args.earth_pose_cost or args.earth_native_smoke),
+                 pose="native" if args.earth_native_smoke else args.earth_pose or args.earth_pose_cost,
+                 pose_cost=bool(args.earth_pose_cost), native_smoke=args.earth_native_smoke)
     elif args.earth_jit_1k or args.earth_jit_256:
         assemble(earth_jit=True, pace="bombing", test_game=True, batch=256 if args.earth_jit_256 else 1024)
     elif args.test_game:
