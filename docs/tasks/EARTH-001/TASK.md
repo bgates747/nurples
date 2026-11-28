@@ -248,6 +248,8 @@ are in those map cells. No pool, movement, or pad-art change. Read back
 `a9087093808b21fc30f34099a55103f12df129197c6fcc8af74c971ca2901534`).
 Visual confirmation is pending.
 
+Stock hardware follow-up: [Console8 six-boot deadline comparison](console8.md).
+
 **Earth air markers, R02 placement review (2026-11-23).** In R01 Smith
 saw small ships using the existing side-to-side movement, but no mediums or
 larges. The first incoming rank alone requested all eight shared air records.
