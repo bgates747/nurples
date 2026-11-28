@@ -14,6 +14,7 @@ if subprocess.check_output(["git", "-C", str(BENCH), "rev-parse", "HEAD"], text=
 sys.path.insert(0, str(BENCH / "scripts"))
 import olimex_bench as current_bench
 from olimex_vdp_ota import FLASH_DIGEST_METHOD, installed
+from reset_agon import wait_boot
 from reset_agon_usb import pulse
 
 spec = importlib.util.spec_from_file_location("edl_reference", HERE / "run-deadlines-r30.py")
@@ -43,21 +44,38 @@ def image(cfg, kit, selection, receipt=None):
     need(proof.get("verification_method") == FLASH_DIGEST_METHOD, "Missing target digest proof")
 
 
-def reset(cfg, kit, arm):
+def reset(cfg, kit, arm, *, witness_existing=False):
     with Path(cfg["operation_lock"]).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         r.custody()
         image(cfg, kit, "candidate", OUT / "install-mainboard/independent-verification.json")
         folder = OUT / ("reset-" + arm)
+        if witness_existing:
+            need(arm == "u1024" and not any((OUT / ("run-" + a)).exists() for a in old.refs),
+                 "Only the interrupted first reset may be witnessed")
+            terminal = read(OUT / "games-r01.log.terminal.json")
+            log = OUT / "games-r01.log"
+            need(terminal["returncode"] == 1 and terminal["launch_error"] is None
+                 and Path(terminal["log"]) == log and log.read_text().rstrip().endswith(
+                     "AttributeError: module 'olimex_bench' has no attribute 'wait_boot'"),
+                 "Not the recorded post-pulse failure")
+            before = read(folder / "before.json")["boot"]
+            installed_boot = read(OUT / "install-mainboard/independent-verification.json")["mos_boot"]
+            need(type(before) is int and before == installed_boot and not (folder / "after.json").exists(),
+                 "Unexpected first-reset evidence")
+            folder = OUT / "witness-reset-u1024-r02"
         folder.mkdir()
         bench = current_bench.Bench(cfg, kit, folder)
         bench.lock = lock
         bench.validate_ports()
         bench.idle()
-        before = bench.keyboard()["boot"]
-        record(folder / "before.json", {"boot": before})
-        pulse(bench.reset_config)
-        record(folder / "after.json", current_bench.wait_boot(bench.url, before, 60))
+        if not witness_existing:
+            before = bench.keyboard()["boot"]
+            record(folder / "before.json", {"boot": before})
+            pulse(bench.reset_config)
+        after = wait_boot(bench.url, before, 60)
+        need(type(after.get("boot")) is int and after["boot"] != before, "Fresh boot not established")
+        record(folder / "after.json", after)
 
 
 def score(arm, folder, raw):
@@ -89,8 +107,8 @@ def witness(fixture, folder):
 
 def main():
     collect = len(sys.argv) == 3 and sys.argv[1] == "collect-offboard"
-    need(collect or sys.argv[1:] in (["preflight"], ["install"], ["games"]),
-         "Choose preflight, install, games or collect-offboard DIR")
+    need(collect or sys.argv[1:] in (["preflight"], ["install"], ["games"], ["resume-games"]),
+         "Choose preflight, install, games, resume-games or collect-offboard DIR")
     argv = [sys.executable, str(BENCH / "scripts/olimex_bench.py"), "--job", str(JOB), "--sha256", PIN,
             "--config", str(r.CONFIG), *OFFBOARD, "--replace-unverified-mainboard"]
     subprocess.run([*argv, "preflight"], check=True)
@@ -126,7 +144,7 @@ def main():
     need(ready["ready"] and ready["operator_thread"] == r.OWNER and ready["revision"] == REV, "Not ready")
     phases = current_bench.phases(kit)
     need(phases[:2] == ["stage", "install-mainboard"], "Unexpected entry phases")
-    if sys.argv[1] == "games":
+    if sys.argv[1] in ("games", "resume-games"):
         for phase in phases[:2]:
             old.success(OUT / phase)
         image(cfg, kit, "candidate", OUT / "install-mainboard/independent-verification.json")
@@ -135,7 +153,7 @@ def main():
         folder = OUT / phase
         need(not folder.exists(), "Refusing phase replay: " + phase)
         if phase.startswith("run-"):
-            reset(cfg, kit, phase[4:])
+            reset(cfg, kit, phase[4:], witness_existing=sys.argv[1] == "resume-games" and phase == "run-u1024")
         subprocess.run([*argv, "--operator", r.OWNER, "--out", str(OUT), phase], check=True)
         old.success(folder)
         if phase in ("install-mainboard", "restore-mainboard"):
