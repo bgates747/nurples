@@ -32,6 +32,12 @@ if sd256:
     pin = "ec44e38d6779a0dba960227ebdfc0e8a20d77565bc269332a1c3f1237493411c"
 reference = r.ROOT / ".build/earth-pose-r03/bench-uart-01"
 sync = sys.argv[1:] == ["--aligned-sync"]
+async_batch = sys.argv[1:] == ["--aligned-async"]
+if async_batch:
+    sd512 = True
+    r.OUT = r.ROOT / ".build/earth-deadlines-async-aligned-r01/bench-01"
+    job = here / "olimex-deadlines-async-aligned-r01.json"
+    pin = "1ea6407c77bdeac371c087dadc3a492316af3659fe4cf996eb8502ca6f17daf0"
 if sync:
     sd512 = True
     r.OUT = r.ROOT / ".build/earth-deadlines-sync-aligned-r01/bench-01"
@@ -55,6 +61,8 @@ phases = ("stage", "run-sd512", "run-sd256", "handback") if aligned else (
 for phase in phases:
     if sync and phase == "run-direct":
         phase = "run-sync"
+    if async_batch and phase == "run-direct":
+        phase = "run-async"
     if aligned:
         sd512, sd256 = phase == "run-sd512", phase == "run-sd256"
     r.custody()
@@ -103,10 +111,12 @@ for phase in phases:
                       if sd256 or sd512 else reference / "run-native-direct/results/POSE.BIN")
         if aligned:
             ref_report = r.ROOT / f".build/earth-deadlines-{phase[4:]}-r01/bench-01/run-direct/results/DEADLINE.BIN"
-        if sync:
+        if sync or async_batch:
             ref_report = r.ROOT / ".build/earth-deadlines-aligned-r01/bench-01/run-sd512/results/DEADLINE.BIN"
+        sync_report = r.ROOT / ".build/earth-deadlines-sync-aligned-r01/bench-01/run-sync/results/DEADLINE.BIN"
         stats = summarize_deadlines(raw, ref_report.read_bytes(), list_dense_misses=True, sd256=sd256,
-                                    sd512=sd512, aligned=aligned or sync, sync=sync)
+                                    sd512=sd512, aligned=aligned or sync or async_batch, sync=sync,
+                                    sync_control=sync_report.read_bytes() if async_batch else None)
         serial = (dest / "results/vdp-usb.bin").read_bytes()
         need(re.findall(rb"Skipped / VBlanks:\s*(\d+)\s*/\s*(\d+)", serial) ==
              [tuple(str(stats["all"][k]).encode() for k in ("skipped", "vblanks"))], "Serial mismatch")

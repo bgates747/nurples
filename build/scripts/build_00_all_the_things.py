@@ -55,7 +55,7 @@ def check_assets() -> None:
 
 def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=False, spawn_review=False,
              test_game=False, batch=0, auto_pair=False, frame_trace=False, pose=None, pose_cost=False,
-             native_smoke=False, deadlines=False, sd_read_bytes=1024, sync_deadlines=False) -> None:
+             native_smoke=False, deadlines=False, sd_read_bytes=1024, sync_deadlines=False, async_deadlines=False) -> None:
     registry(PROJECT_ROOT)
     assembler = shutil.which("ez80asm") or str(
         Path.home() / ".local/bin/ez80asm"
@@ -86,8 +86,9 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
             raise ValueError("unsupported deadline SD read size")
         suffix = "" if sd_read_bytes == 1024 else f"-sd{sd_read_bytes}"
         output = PROJECT_ROOT / f".build/earth-deadlines{suffix}-r01"
-        if sync_deadlines:
-            output = PROJECT_ROOT / ".build/earth-deadlines-sync-aligned-r01"
+        if sync_deadlines or async_deadlines:
+            transport = "async" if async_deadlines else "sync"
+            output = PROJECT_ROOT / f".build/earth-deadlines-{transport}-aligned-r01"
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="nurples-assemble-") as temp_dir:
         staged_asm = Path(temp_dir) / "asm"
@@ -211,7 +212,7 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
                     for old, new in (("ld bc,1024", f"ld bc,{sd_read_bytes}"), ("ld a,4\n", f"ld a,{n}\n"),
                                      ("ld de,4\n", f"ld de,{n}\n")):
                         edit(staged_asm, "earth_batch.inc", old, new)
-                if sync_deadlines:
+                if sync_deadlines or async_deadlines:
                     edit(staged_asm, "earth_jit.inc", "/control/earth.agnb", "/aligned/earth.agnb")
                     subprocess.run([assembler, "nurples.asm", "aligned-direct.bin"], cwd=staged_asm, check=True)
                     if sha256((staged_asm / "aligned-direct.bin").read_bytes()).hexdigest() != (
@@ -219,6 +220,13 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
                         raise ValueError("Not the timed aligned direct control")
                     edit(staged_asm, "sprites.inc", "pose_direct: equ 1", "pose_direct: equ 0")
                     edit(staged_asm, "earth_pose.inc", "    rst.lil 18h\n", "    call dl_pose_send\n")
+                    if async_deadlines:
+                        subprocess.run([assembler, "nurples.asm", "aligned-sync.bin"], cwd=staged_asm, check=True)
+                        if sha256((staged_asm / "aligned-sync.bin").read_bytes()).hexdigest() != (
+                                "af2189f862d02a225a150d60454e58d325e6aefff8c261dd7e3d0e76cd08cabe"):
+                            raise ValueError("Not the timed aligned synchronous control")
+                        edit(staged_asm, "sprites.inc", "pose_async: equ 0", "pose_async: equ 1")
+                        edit(staged_asm, "earth_pose.inc", "    rst.lil 08h\n", "    call dl_pose_async_send\n")
             if native_smoke:
                 from nurples_tools.loading_music import edit
                 edit(staged_asm, "presentation_flow_states.inc", "    call game_new_session_init",
@@ -305,6 +313,7 @@ def main() -> None:
     actions.add_argument("--earth-deadlines-sd256", action="store_true", help="same EDL1 trace, one SD row per streamed update")
     actions.add_argument("--earth-deadlines-sd512", action="store_true", help="same EDL1 trace, two SD rows every other update")
     actions.add_argument("--earth-deadlines-sync", action="store_true", help="aligned 512-byte EDL1 with synchronous pose batches")
+    actions.add_argument("--earth-deadlines-async", action="store_true", help="same aligned EDL1 with asynchronous pose batches")
     actions.add_argument("--earth-pose-cost", choices=("direct", "sync", "golem"),
                          help="separate sparse CPU-side pose and MOS-call timing observer")
     actions.add_argument("--test-game", action="store_true", help="ordinary gameplay with D-to-die")
@@ -315,11 +324,13 @@ def main() -> None:
 
     if args.assets:
         build_assets()
-    elif args.earth_deadlines or args.earth_deadlines_sd256 or args.earth_deadlines_sd512 or args.earth_deadlines_sync:
+    elif any((args.earth_deadlines, args.earth_deadlines_sd256, args.earth_deadlines_sd512,
+              args.earth_deadlines_sync, args.earth_deadlines_async)):
         assemble(earth_jit=True, pace="bombing", test_game=True, batch=256, auto_pair=True,
                  frame_trace=True, pose="native-direct", deadlines=True,
-                 sd_read_bytes=256 if args.earth_deadlines_sd256 else 512 if args.earth_deadlines_sd512 or args.earth_deadlines_sync else 1024,
-                 sync_deadlines=args.earth_deadlines_sync)
+                 sd_read_bytes=256 if args.earth_deadlines_sd256 else 512 if (
+                     args.earth_deadlines_sd512 or args.earth_deadlines_sync or args.earth_deadlines_async) else 1024,
+                 sync_deadlines=args.earth_deadlines_sync, async_deadlines=args.earth_deadlines_async)
     elif args.check:
         check_assets()
     elif args.scanout_fixture:

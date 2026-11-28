@@ -73,7 +73,9 @@ def configure_deadlines(src):
     edit(src, file, 'asciz "POSE.BIN"', 'asciz "DEADLINE.BIN"')
     edit(src, file, "trace_rows: ds 5000*6", "trace_rows: ds 5000*10")
     edit(src, file, '    include "earth_frame_trace.inc"',
-         '    include "earth_frame_trace.inc"\n    include "earth_deadlines.inc"\n' + "\n".join(wrappers.values()))
+         '    include "earth_frame_trace.inc"\n    include "earth_deadlines.inc"\n' + "\n".join(wrappers.values())
+         + "\n    .if pose_async\n" + wrappers[send].replace(send+":", "dl_pose_async_send:")
+         .replace("rst.lil $18", "rst.lil 08h") + "    .endif\n")
     edit(src, "earth_frame_trace.inc", "    ld (trace_cursor),hl\n    pop hl",
          "    ld de,(dl_tags)\n    ld (hl),de\n    inc hl\n    inc hl\n    inc hl\n"
          "    ld a,(dl_flags)\n    ld (hl),a\n    inc hl\n    ld (trace_cursor),hl\n    pop hl")
@@ -114,9 +116,10 @@ def cohort(rows):
 
 
 def summarize_deadlines(data, control=None, *, list_dense_misses=False, sd256=False, sd512=False, aligned=False,
-                        sync=False):
-    if sync and not (sd512 and aligned):
-        raise ValueError("sync comparison requires the aligned 512-byte fixture")
+                        sync=False, sync_control=None):
+    batched = sync or sync_control is not None
+    if batched and not (sd512 and aligned):
+        raise ValueError("batch comparison requires the aligned 512-byte fixture")
     if sd256 and sd512:
         raise ValueError("conflicting SD read sizes")
     rows_per_read = 1 if sd256 else 2 if sd512 else 4
@@ -125,7 +128,8 @@ def summarize_deadlines(data, control=None, *, list_dense_misses=False, sd256=Fa
         raise ValueError("not an EDL1 deadline report")
     rows = list(iter_unpack("<H8B", data[33:]))
     eps = b"EPS1" + data[4:33] + b"".join(data[i:i+6] for i in range(33, len(data), 10))
-    workload = pose_summary(eps, "sync" if sync else "native-direct", expected_refills=count, expected_offset=512 if aligned else 72)
+    arm = "async" if sync_control is not None else "sync" if sync else "native-direct"
+    workload = pose_summary(eps, arm, expected_refills=count, expected_offset=512 if aligned else 72)
     result = dict(all=cohort(rows), dense=cohort([r for r in rows if r[3] >= 8]),
                   light=cohort([r for r in rows if r[3] < 8]), eligible_poses=workload["poses"],
                   eligible_pose_sends=workload["pose_sends"], sd_read_ms=workload["read_ms"])
@@ -141,22 +145,30 @@ def summarize_deadlines(data, control=None, *, list_dense_misses=False, sd256=Fa
             # at the head of every four rows becomes every row except the last.
             if control[:4] != b"EDL1":
                 raise ValueError("SD cadence comparison requires the instrumented control")
-            summarize_deadlines(control, sd256=aligned and sd256, sd512=aligned and sd512, aligned=sync)
+            summarize_deadlines(control, sd256=aligned and sd256, sd512=aligned and sd512, aligned=batched)
             control = b"EPS1" + control[4:33] + b"".join(control[i:i+6] for i in range(33,len(control),10))
         baseline = pose_summary(control, "native-direct", expected_refills=count if aligned else 895,
-                                expected_offset=512 if sync else 72)
+                                expected_offset=512 if batched else 72)
         plain = list(iter_unpack("<H4B", control[33:]))
         want = [i for i,r in enumerate(plain) if r[2]&1]
         if (sd256 or sd512) and not aligned:
             if want != list(range(want[0], want[0]+4*895, 4)):
                 raise ValueError("unexpected control refill cadence")
             want = list(range(want[0], want[0]+count*rows_per_read, rows_per_read))
-        end = 4 if sync else 5  # same eligible poses, intentionally different submit counts for sync
+        end = 4 if batched else 5  # direct submits each eligible pose in three pieces
         if want != [i for i,r in enumerate(rows) if r[2]&1] or [r[3:end] for r in plain] != [r[3:end] for r in rows]:
             raise ValueError("control/observer per-update refill or pose workload differs")
         key = "same_cadence_unaligned" if aligned else "instrumented_1k_control" if sd256 or sd512 else "uninstrumented_control"
-        result["aligned_direct" if sync else key] = {k: baseline[k] for k in ("skipped", "vblanks", "updates",
+        result["aligned_direct" if batched else key] = {k: baseline[k] for k in ("skipped", "vblanks", "updates",
                                                                        "at_least_eight_poses")}
+    if sync_control is not None:
+        prior = summarize_deadlines(sync_control, sd512=True, aligned=True, sync=True)
+        # Read durations and VBlank edges can differ; compare the requested work itself.
+        batch_rows = iter_unpack("<H8B", sync_control[33:])
+        if any((a[2] & 1, a[3], a[4]) != (b[2] & 1, b[3], b[4])
+               for a, b in zip(rows, batch_rows, strict=True)):
+            raise ValueError("async per-update refill/pose/batch workload differs from sync")
+        result["aligned_sync"] = {k: prior[k] for k in ("all", "dense")}
     return result
 
 
@@ -169,8 +181,10 @@ if __name__ == "__main__":
     parser.add_argument("--sd512", action="store_true", help="paired-row read arm; --control takes the baseline EDL1")
     parser.add_argument("--aligned", action="store_true", help="require offset 512, compare to same-cadence unaligned EDL1")
     parser.add_argument("--sync", action="store_true", help="synchronous batch; compare to aligned direct EDL1")
+    parser.add_argument("--sync-control", type=Path, help="async arm: also match each update to this sync EDL1")
     args = parser.parse_args()
     print(json.dumps(summarize_deadlines(args.report.read_bytes(),
                                          args.control.read_bytes() if args.control else None,
                                          list_dense_misses=args.list_dense_misses, sd256=args.sd256, sd512=args.sd512,
-                                         aligned=args.aligned, sync=args.sync), indent=2))
+                                         aligned=args.aligned, sync=args.sync,
+                                         sync_control=args.sync_control.read_bytes() if args.sync_control else None), indent=2))
