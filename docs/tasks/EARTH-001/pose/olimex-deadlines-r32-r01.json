@@ -1,0 +1,152 @@
+{
+  "schema": 3,
+  "namespace": "earth-edl-r32-r01",
+  "transfer": "uart",
+  "fixtures": [
+    {
+      "id": "u1024",
+      "cwd": "/test/earth-edl-r32-r01/u1024",
+      "sd_program": "/test/earth-edl-r32-r01/u1024/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-r01/nurples.bin",
+        "bytes": 144408,
+        "sha256": "67167f2a67adf43f1e9b9422bf67f1a00dfb061b1b4c2b719e051f5ce8efc090"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/u1024/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "u256",
+      "cwd": "/test/earth-edl-r32-r01/u256",
+      "sd_program": "/test/earth-edl-r32-r01/u256/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-sd256-r01/nurples.bin",
+        "bytes": 144408,
+        "sha256": "c1180afce1b47b91fb6322b95931a32d728290dd460b16628b9ebea3e7492d3f"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/u256/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "u512",
+      "cwd": "/test/earth-edl-r32-r01/u512",
+      "sd_program": "/test/earth-edl-r32-r01/u512/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-sd512-r01/nurples.bin",
+        "bytes": 144408,
+        "sha256": "7a249977bf997eaed772a822fb1f930f61aec94f10fce6a3b42f54b96b2b15b5"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/u512/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "a512",
+      "cwd": "/test/earth-edl-r32-r01/a512",
+      "sd_program": "/test/earth-edl-r32-r01/a512/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-aligned-r01/512/nurples.bin",
+        "bytes": 144408,
+        "sha256": "3a1812584a1fa0c3d77e14538baa3a5cdf11614e29e62fa167c899de924a7620"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/a512/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "a256",
+      "cwd": "/test/earth-edl-r32-r01/a256",
+      "sd_program": "/test/earth-edl-r32-r01/a256/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-aligned-r01/256/nurples.bin",
+        "bytes": 144408,
+        "sha256": "e0901f7f58a550da306b21c2bc53dd47f87abc2ec91fe2b346bd0363a258dcff"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/a256/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "sync",
+      "cwd": "/test/earth-edl-r32-r01/sync",
+      "sd_program": "/test/earth-edl-r32-r01/sync/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-sync-aligned-r01/nurples.bin",
+        "bytes": 144431,
+        "sha256": "af2189f862d02a225a150d60454e58d325e6aefff8c261dd7e3d0e76cd08cabe"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/sync/DEADLINE.BIN"
+      ]
+    },
+    {
+      "id": "async",
+      "cwd": "/test/earth-edl-r32-r01/async",
+      "sd_program": "/test/earth-edl-r32-r01/async/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-deadlines-async-aligned-r01/nurples.bin",
+        "bytes": 144503,
+        "sha256": "10951fa316699faac999f74b74d308d112806517924d3dc97223168351e4b03c"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-edl-r32-r01/async/DEADLINE.BIN"
+      ]
+    }
+  ],
+  "preserve": {
+    "/autoexec.txt": "ed403e17f90a22c634afa0de3cad65451bc52da86bde6da084abe42fac3b7c64",
+    "/emos/sdserve.bin": "98492acc7dcd29e484ef76c69026e8801375738c33c617ba61a94d8481151f08"
+  },
+  "firmware": {
+    "mainboard": {
+      "method": "agon-flash",
+      "candidate_app": {
+        "path": "/Agon/mystuff/agon-vdplet/.worktrees/sprite-scanout/build/branded-scanout/r32/firmware.bin",
+        "bytes": 1080384,
+        "sha256": "85a8f7ffe06ea0874626c52247a4171e46c03381e4f828a5b47f311272e9595e"
+      },
+      "restore_app": {
+        "path": "/Agon/mystuff/agon-extender/dist/bench-standards/vdplet-v0.1.4-alpha-async-r1/vdp-vdplet-0.1.4-alpha.bin",
+        "bytes": 1117392,
+        "sha256": "1698d5ce5ddb441279feb07198753ce99b242552c0d1245c71a00f67336422b2"
+      },
+      "partition_table": {
+        "path": "/Agon/mystuff/agon-extender/dist/bench-standards/vdplet-v0.1.4-alpha-async-r1/partitions.bin",
+        "bytes": 3072,
+        "sha256": "148b959cbff1c38aa8e1d5c0ba9d612c54997b945e56a63f41223eef650653a1"
+      },
+      "candidate_slot": 1,
+      "restore_slot": 0
+    }
+  }
+}
