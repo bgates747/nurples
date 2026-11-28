@@ -17,6 +17,9 @@ REV = "660d73903d6b332f9c6ea8d8fe5857938b68d49f"
 JOB = HERE / "olimex-deadlines-r32-r01.json"
 PIN = "b4209645ee8dad793dfc02367412a65cc8841d21ee778bcb103ada03cb237207"
 OUT = r.ROOT / ".build/earth-deadlines-r32-r01/bench-01"
+OFFBOARD = ["--offboard-stage", str(OUT.parent / "offboard"),
+            "d6f7511aa93e8c09ad5ad984f4df7c4042e6a26fad6654858083c7137ce32859",
+            "a4f69a64ed96a2f47d60bf70b96c6cd6f0107d33a5726b593d4d8cf57e203dde"]
 
 
 def image(cfg, kit, selection, receipt=None):
@@ -45,11 +48,9 @@ def reset(cfg, kit, arm):
         record(folder / "after.json", r.bench.wait_boot(bench.url, before, 60))
 
 
-def score(arm, folder):
-    raw = (folder / "results/DEADLINE.BIN").read_bytes()
+def score(arm, folder, raw):
     serial = (folder / "results/vdp-usb.bin").read_bytes()
-    receipt = read(folder / "sd-collect-01.receipt.json")
-    need(receipt["payload_carrier"] == "uart" and receipt["bytes"] == len(raw) == 45473, "Report transfer")
+    need(len(raw) == 45473, "Wrong EDL1 length")
     result = old.compare(arm, raw, old.history(arm))
     result["r32"] = result.pop("r30")  # historical comparator labels its first input
     summary = result["r32"]["all"]
@@ -57,17 +58,29 @@ def score(arm, folder):
                           (rb"Updates / zero-tick waits:\s*(\d+)\s*/\s*(\d+)", ("updates", "zero_tick"))]:
         need(re.findall(pattern, serial) == [tuple(str(summary[k]).encode() for k in keys)],
              "Serial/report mismatch: " + arm)
-    record(folder / "comparison.json", result)
+    comparison = folder / "comparison.json"
+    if comparison.exists():
+        need(read(comparison) == result, "Previously scored report differs")
+    else:
+        record(comparison, result)
     dense = result["r32"]["dense"]
     print(arm, "dense", dense["skipped"], "/", dense["vblanks"],
           "different dense workload rows", len(result["different_dense_updates"]), flush=True)
 
 
+def witness(fixture, folder):
+    receipt = read(folder / "offboard-results.json")
+    need(receipt["reports"] == fixture["results"] and receipt["success_line"] == fixture["success"]
+         and receipt["post_run_prompt"].lower() == fixture["cwd"].lower() + " *"
+         and receipt["collection"] == "pending-physical-collection", "Invalid offboard run witness")
+
+
 def main():
-    need(sys.argv[1:] in (["preflight"], ["run"]), "Choose preflight or run")
+    collect = len(sys.argv) == 3 and sys.argv[1] == "collect-offboard"
+    need(collect or sys.argv[1:] in (["preflight"], ["run"]), "Choose preflight, run or collect-offboard DIR")
     need(Path.cwd().resolve() == r.BENCH.resolve() and
          subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() == REV, "Unexpected checkout")
-    argv = [sys.executable, str(r.RUNNER), "--job", str(JOB), "--sha256", PIN, "--config", str(r.CONFIG)]
+    argv = [sys.executable, str(r.RUNNER), "--job", str(JOB), "--sha256", PIN, "--config", str(r.CONFIG), *OFFBOARD]
     subprocess.run([*argv, "preflight"], check=True)
     kit, cfg = read(JOB), read(r.CONFIG)
     need([f["id"] for f in kit["fixtures"]] == list(old.refs), "Fixture order changed")
@@ -75,6 +88,26 @@ def main():
         ref = old.history(arm)
         need(not old.compare(arm, ref, ref)["different_updates"], "Historical self-comparison failed")
     if sys.argv[1] == "preflight":
+        return
+    if collect:
+        # Input is the off-card copy of /test/<namespace> after the seven runs.
+        root = Path(sys.argv[2]).resolve(strict=True)
+        need(root.name == kit["namespace"], "Wrong report namespace")
+        for fixture in kit["fixtures"]:
+            arm = fixture["id"]
+            folder = OUT / ("run-" + arm)
+            old.success(folder)
+            witness(fixture, folder)
+            source = root / arm / "DEADLINE.BIN"
+            need(source.resolve(strict=True) == source, "Unexpected report link")
+            raw = source.read_bytes()
+            retained = folder / "results/DEADLINE.BIN"
+            if retained.exists():
+                need(retained.read_bytes() == raw, "Previously collected report differs")
+            else:
+                with retained.open("xb") as dst:
+                    dst.write(raw)
+            score(arm, folder, raw)
         return
     r.custody()
     ready = read(OUT / "operator-ready.json")
@@ -92,7 +125,7 @@ def main():
             image(cfg, kit, "candidate" if phase.startswith("install") else "restore",
                   folder / "independent-verification.json")
         elif phase.startswith("run-"):
-            score(phase[4:], folder)
+            witness(next(f for f in kit["fixtures"] if f["id"] == phase[4:]), folder)
         elif phase == "handback":
             h = read(folder / "handback.json")
             need(all(h[k] for k in ("working_legacy_cli", "staged_transfer_idle", "serial_handles_free")),
