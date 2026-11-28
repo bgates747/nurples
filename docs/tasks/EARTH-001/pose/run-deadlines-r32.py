@@ -7,13 +7,20 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
+BENCH = Path.cwd().resolve()
+REV = "e3d76324048ad1c348b9c19dd19557e3004c95c3"
+if subprocess.check_output(["git", "-C", str(BENCH), "rev-parse", "HEAD"], text=True).strip() != REV:
+    raise RuntimeError("Start in the commissioned direct-install runner checkout")
+sys.path.insert(0, str(BENCH / "scripts"))
+import olimex_bench as current_bench
+from olimex_vdp_ota import FLASH_DIGEST_METHOD, installed
+from reset_agon_usb import pulse
+
 spec = importlib.util.spec_from_file_location("edl_reference", HERE / "run-deadlines-r30.py")
 old = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(old)
 r, need, read, record = old.r, old.need, old.read, old.record
-from olimex_vdp_ota import FLASH_DIGEST_METHOD, installed
-
-REV = "660d73903d6b332f9c6ea8d8fe5857938b68d49f"
+need(Path(current_bench.__file__).resolve() == BENCH / "scripts/olimex_bench.py", "Wrong bench module")
 JOB = HERE / "olimex-deadlines-r32-r01.json"
 PIN = "b4209645ee8dad793dfc02367412a65cc8841d21ee778bcb103ada03cb237207"
 OUT = r.ROOT / ".build/earth-deadlines-r32-r01/bench-01"
@@ -27,7 +34,12 @@ def image(cfg, kit, selection, receipt=None):
     pins = read(r.ROOT / ".build/earth-pose-r03/bench-uart-01/r03-production.json")
     need(all(inv["components"][k] == v for k, v in pins.items() if k != "native_vdp_sha256"),
          "Companion or SD pins changed")
-    proof = installed(inv, kit["firmware"]["mainboard"], selection, receipt_path=receipt)
+    spec = dict(kit["firmware"]["mainboard"], candidate_slot=None, restore_slot=None)
+    if selection == "restore":
+        candidate = read(OUT / "install-mainboard/independent-verification.json")
+        need(type(candidate["slot"]) is int and candidate["slot"] in (0, 1), "Invalid candidate slot")
+        spec["restore_slot"] = 1 - candidate["slot"]
+    proof = installed(inv, spec, selection, receipt_path=receipt)
     need(proof.get("verification_method") == FLASH_DIGEST_METHOD, "Missing target digest proof")
 
 
@@ -38,14 +50,14 @@ def reset(cfg, kit, arm):
         image(cfg, kit, "candidate", OUT / "install-mainboard/independent-verification.json")
         folder = OUT / ("reset-" + arm)
         folder.mkdir()
-        bench = r.bench.Bench(cfg, kit, folder)
+        bench = current_bench.Bench(cfg, kit, folder)
         bench.lock = lock
         bench.validate_ports()
         bench.idle()
         before = bench.keyboard()["boot"]
         record(folder / "before.json", {"boot": before})
-        r.pulse(bench.reset_config)
-        record(folder / "after.json", r.bench.wait_boot(bench.url, before, 60))
+        pulse(bench.reset_config)
+        record(folder / "after.json", current_bench.wait_boot(bench.url, before, 60))
 
 
 def score(arm, folder, raw):
@@ -77,10 +89,10 @@ def witness(fixture, folder):
 
 def main():
     collect = len(sys.argv) == 3 and sys.argv[1] == "collect-offboard"
-    need(collect or sys.argv[1:] in (["preflight"], ["run"]), "Choose preflight, run or collect-offboard DIR")
-    need(Path.cwd().resolve() == r.BENCH.resolve() and
-         subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() == REV, "Unexpected checkout")
-    argv = [sys.executable, str(r.RUNNER), "--job", str(JOB), "--sha256", PIN, "--config", str(r.CONFIG), *OFFBOARD]
+    need(collect or sys.argv[1:] in (["preflight"], ["install"], ["games"]),
+         "Choose preflight, install, games or collect-offboard DIR")
+    argv = [sys.executable, str(BENCH / "scripts/olimex_bench.py"), "--job", str(JOB), "--sha256", PIN,
+            "--config", str(r.CONFIG), *OFFBOARD, "--replace-unverified-mainboard"]
     subprocess.run([*argv, "preflight"], check=True)
     kit, cfg = read(JOB), read(r.CONFIG)
     need([f["id"] for f in kit["fixtures"]] == list(old.refs), "Fixture order changed")
@@ -110,10 +122,15 @@ def main():
             score(arm, folder, raw)
         return
     r.custody()
-    ready = read(OUT / "operator-ready.json")
+    ready = read(OUT / "operator-ready-replace-qualified.json")
     need(ready["ready"] and ready["operator_thread"] == r.OWNER and ready["revision"] == REV, "Not ready")
-    image(cfg, kit, "restore")
-    for phase in r.bench.phases(kit):
+    phases = current_bench.phases(kit)
+    need(phases[:2] == ["stage", "install-mainboard"], "Unexpected entry phases")
+    if sys.argv[1] == "games":
+        for phase in phases[:2]:
+            old.success(OUT / phase)
+        image(cfg, kit, "candidate", OUT / "install-mainboard/independent-verification.json")
+    for phase in (phases[:2] if sys.argv[1] == "install" else phases[2:]):
         r.custody()
         folder = OUT / phase
         need(not folder.exists(), "Refusing phase replay: " + phase)
