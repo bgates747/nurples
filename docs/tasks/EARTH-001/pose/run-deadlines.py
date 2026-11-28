@@ -16,6 +16,11 @@ r.OUT = r.ROOT / ".build/earth-deadlines-r01/bench-01"
 job = here / "olimex-deadlines-r01.json"
 pin = "902794dae2cded398af630020f847ad676d34ea0724b435d73c6f60464b8cfc8"
 sd256 = sys.argv[1:] == ["--sd256"]
+sd512 = sys.argv[1:] == ["--sd512"]
+if sd512:
+    r.OUT = r.ROOT / ".build/earth-deadlines-sd512-r01/bench-01"
+    job = here / "olimex-deadlines-sd512-r01.json"
+    pin = "c07d6fb3e8cc64646702070169c086c66cf1df549a168430c45929e565d717a6"
 if sd256:
     r.OUT = r.ROOT / ".build/earth-deadlines-sd256-r01/bench-01"
     job = here / "olimex-deadlines-sd256-r01.json"
@@ -27,7 +32,7 @@ need(Path.cwd().resolve() == r.BENCH.resolve() and
 ready = read(r.OUT / "operator-ready.json")
 need(ready["ready"] and ready["operator_thread"] == r.OWNER and ready["revision"] == r.REV, "Not ready")
 resume = sys.argv[1:] == ["--after-smith-reset"]
-need(resume or sd256 or len(sys.argv) == 1, "Unknown argument")
+need(resume or sd256 or sd512 or len(sys.argv) == 1, "Unknown argument")
 if resume:
     suite.joined("stage")
     need(read(r.OUT / "suite.log.terminal.json")["returncode"] == 1
@@ -41,7 +46,7 @@ for phase in (("run-direct", "handback") if resume else ("stage", "run-direct", 
     dest = r.OUT / phase
     need(not dest.exists(), "Refusing replay: " + phase)
     if phase == "run-direct" and not resume:
-        if sd256:
+        if sd256 or sd512:
             # Use the original verified pulse and readiness predicate. The reset
             # adapter is also the serial port, so capture from pulse release,
             # not by opening a competing handle before reset.
@@ -78,8 +83,8 @@ for phase in (("run-direct", "handback") if resume else ("stage", "run-direct", 
         receipt = read(dest / "sd-collect-01.receipt.json")
         need(receipt["bytes"] == len(raw) and receipt["payload_carrier"] == "uart", "Collection mismatch")
         ref_report = (r.ROOT / ".build/earth-deadlines-r01/bench-01/run-direct/results/DEADLINE.BIN"
-                      if sd256 else reference / "run-native-direct/results/POSE.BIN")
-        stats = summarize_deadlines(raw, ref_report.read_bytes(), list_dense_misses=True, sd256=sd256)
+                      if sd256 or sd512 else reference / "run-native-direct/results/POSE.BIN")
+        stats = summarize_deadlines(raw, ref_report.read_bytes(), list_dense_misses=True, sd256=sd256, sd512=sd512)
         serial = (dest / "results/vdp-usb.bin").read_bytes()
         need(re.findall(rb"Skipped / VBlanks:\s*(\d+)\s*/\s*(\d+)", serial) ==
              [tuple(str(stats["all"][k]).encode() for k in ("skipped", "vblanks"))], "Serial mismatch")
