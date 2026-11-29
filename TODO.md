@@ -32,6 +32,8 @@ decisions are recorded in the dated development log.
   [Movement and constructor contract](docs/tasks/AIR-001/TASK.md). Launch
   parameters and live pad integration await design review.
 
+- [ ] **MUS-002 — [Minimal AgonDev C example: play one PT3 with agonAMP and PRT1](docs/tasks/MUS-002/TASK.md).** Private C8 playback test; independent of the display diagnostic.
+
 - [ ] **MAP-002 — Move or swap DG tiles by Tiled local ID.**
   [Contract, tool and qualification](docs/tasks/MAP-002/TASK.md).
 
