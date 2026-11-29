@@ -53,7 +53,7 @@ impl Rig {
         let mut cwd="/original".to_string();
         let mut opened:Option<String>=None;
         let mut output=String::new();
-        for _ in 0..1_500_000 {
+        for _ in 0..6_000_000 {
             let pc=c.state.pc();
             if pc==0x12345 {
                 assert!(opened.is_none()); assert_eq!(cwd, "/original");
@@ -63,13 +63,14 @@ impl Rig {
             if pc==0x40000 {
                 assert!(opened.is_none());
                 assert!(self.card.contains_key(&format!("{cwd}/ATTEMPT.TAG")));
-                let prog=&self.card[&format!("{cwd}/nurples.bin")];
+                let orig=format!("/NURPTEST/{}",cwd.rsplit('/').next().unwrap());
+                let prog=&self.card[&format!("{orig}/nurples.bin")];
                 assert_eq!(&m.0[0x40000..0x40000+prog.len()], prog);
                 assert_eq!(m.string(c.state.reg.get24(Reg16::HL) as usize), "");
                 self.runs.push(cwd.clone());
                 if mode==Mode::CrashBeforeSave {return output}
                 if mode!=Mode::NoReport {
-                    let mut data=self.reports[&cwd].clone();
+                    let mut data=self.reports[&orig].clone();
                     match mode {
                         Mode::BadFlags=>data[36]|=8, Mode::BadTicks=>data[7]^=1,
                         Mode::WrongOffset=>data[4]^=1, Mode::Partial=>data.truncate(100),
@@ -103,7 +104,7 @@ impl Rig {
                             else if self.guard {0} else {6}
                         }
                         0x9e=>{m.put(hl,cwd.as_bytes());m.poke((hl+cwd.len()) as u32,0);0}
-                        0x03=>{cwd=m.string(hl);0}
+                        0x03=>{cwd=resolve(m.string(hl));0}
                         0x96=>{
                             if let Some(data)=self.card.get(&resolve(m.string(de))) {
                                 m.put(hl,&(data.len() as u32).to_le_bytes());m.poke((hl+8) as u32,0x20);0
@@ -112,7 +113,7 @@ impl Rig {
                         0x80=>{
                             let p=resolve(m.string(de)); assert!(opened.is_none());
                             if bc&255==6 {
-                                assert!(p.ends_with("/ATTEMPT.TAG"));
+                                assert!(p.ends_with("/ATTEMPT.TAG") || p.ends_with("/RETURN.TAG"));
                                 assert!(self.card.insert(p.clone(),vec![]).is_none());
                             } else {assert_eq!(bc&255,1);assert!(self.card.contains_key(&p))}
                             opened=Some(p);0
@@ -125,9 +126,9 @@ impl Rig {
                             c.state.reg.set24(Reg16::BC,(bc-usize::from(mode==Mode::ShortRead)) as u32);0
                         }
                         0x98=>{
-                            assert_eq!(m.string(hl),ARMED);assert_eq!(m.string(de),DONE);
-                            assert!(!self.card.contains_key(DONE));
-                            self.card.remove(ARMED).unwrap();self.card.insert(DONE.into(),vec![]);0
+                            let src=resolve(m.string(hl));let dst=resolve(m.string(de));
+                            assert!(!self.card.contains_key(&dst));
+                            let data=self.card.remove(&src).unwrap();self.card.insert(dst,data);0
                         }
                         _=>panic!("unexpected MOS call {a:02x}")
                     };
@@ -171,4 +172,36 @@ fn main() {
     r.boot(Mode::CrashAfterSave);
     assert!(r.boot(Mode::Save).contains("6/6 reports saved"));assert_eq!(r.runs.len(),6);
     println!("Linked MOSlet: six reset queue, duplicate entry, saved/crashed/interrupted, invalid reports, orphan and short read passed.");
+    if args.len()>3 {
+        for (bin,cohort) in [("NURPV.bin","VDPL014"),("NURPB.bin","STOCK")] {
+            let base=format!("/NURPTEST/{cohort}");
+            let new=||{
+                let mut r=fresh();
+                r.runner=fs::read(Path::new(&args[3]).join(bin)).unwrap();
+                r.card.remove(ARMED);
+                r.card.insert(format!("{base}/ARMED.TAG"), vec![]);
+                r
+            };
+            let mut r=new();
+            let out=r.invoke(Mode::Save);
+            assert!(out.contains("6/6 returned"),"{out}");
+            for (i,id) in IDS.iter().enumerate() {
+                let arm=format!("{base}/{id}");
+                assert_eq!(r.runs[i],arm);
+                assert!(r.card.contains_key(&format!("{arm}/RETURN.TAG")));
+                assert_eq!(r.card[&format!("{arm}/DEADLINE.BIN")],r.reports[&format!("/NURPTEST/{id}")]);
+            }
+            assert!(r.card.contains_key(&format!("{base}/DONE.TAG")));
+            assert!(r.boot(Mode::Save).contains("stopped:"));assert_eq!(r.runs.len(),6);
+            for failure in [Mode::Partial,Mode::WrongOffset,Mode::BadTicks,Mode::NoReport,Mode::CrashBeforeSave,Mode::CrashAfterSave] {
+                let mut r=new();
+                r.invoke(failure);
+                assert!(r.card.contains_key(&format!("{base}/BUSY.TAG")));
+                assert!(!r.card.contains_key(&format!("{base}/U1024/RETURN.TAG")));
+                assert!(!r.card.contains_key(&format!("{base}/DONE.TAG")));
+                assert!(r.boot(Mode::Save).contains("stopped:"));assert_eq!(r.runs.len(),1);
+            }
+        }
+        println!("Matched one-boot launchers: six consecutive guest returns in each; invalid, interrupted and duplicate sequences refused.");
+    }
 }

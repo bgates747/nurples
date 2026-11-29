@@ -79,7 +79,7 @@ firmware starts freshly booted; no reset or warm boot between its games.
 This tests the VDPL-059 mode-switch repair under repeated real game exits.
 Six clean returns are evidence for this workload, not proof of no memory leak.
 
-- C8-EDL-04 [ ] Prepare a manual-start, self-advancing MOSlet for each named
+- C8-EDL-04 [x] Prepare a manual-start, self-advancing MOSlet for each named
   cohort. Share unchanged original guests/assets. Separate writable report
   directories; preserve the cold reports, original launcher, boot file and
   backup. Stop at the first missing/invalid report or interrupted attempt;
@@ -88,9 +88,92 @@ Six clean returns are evidence for this workload, not proof of no memory leak.
   AGONC8, including the release app at card root and the existing stock image.
   No automatic flash; Smith verifies the boot banner and selects the matching run.
 
-- C8-EDL-05 [ ] Collect returned EDL1s, attempt/return witnesses and final
+- C8-EDL-05 [x] Collect returned EDL1s, attempt/return witnesses and final
   suite markers separately. Match workload counters, compare cold stock and
   both no-reset cohorts by fixture (dense and whole-level skips/VBlanks, wait
   and SD times). Flag hangs, reboots, mode or scanout problems separately from
   timing. Run order changes the fixture as well as elapsed session time; a
   late-arm slowdown isn't proof of degradation without a matched repeat.
+
+Preparation at freeze `a0ca3c968a515f6c030535c0af2f81adb6ec0efc`.
+Pi compiler generation 1342 released. Cold launcher still assembles byte-for-byte
+unchanged. Both new linked launchers passed simulated six-game return,
+short/invalid report, interruption before/after report creation and replay
+refusal checks. Release and stock image, six original guest and six asset
+pins, old card evidence and both startup files were verified on AGONC8 after
+sync. Separate ready result directories, no boot hook. [Stage/readback
+receipt](../../../.build/console8-sameboot-r01/readback.json) and
+[operator commands](../../../tools/console8/sequence-readme.txt).
+No C8 flash or run is claimed from staging. Next: Smith flashes and confirms
+each banner, runs its launcher once, then returns the card for collection.
+
+### Operator observations — before card collection
+
+- Stock: Smith saw the first VDP branding line appear spontaneously as the
+  third fixture (U512) attempted to start; no MOS prompt followed. No panic
+  trace. This is not evidence of the same fault as the VDPL-059 exit panic.
+- VDPlet v0.1.4-alpha (Smith confirmed flashing and invoking NURPV), on entry
+  to fixture two (U256): the [screen photo](/Agon/mystuff/agent-state/codex/attachments/96416de1-6d50-4a6e-9575-8e6bce6ea639/codex-clipboard-cae02c73-de9a-4a46-adaa-a67fc6a330b7.png)
+  shows check 1 reporting mode 0, 16 colours rather than mode 20, zero
+  updates/VBlanks, the suite stop and a live MOS prompt. The startup mode
+  reply did not match the requested playfield; the reason is unknown.
+  Do not score a zero-update launch or infer a crash from this photo.
+
+### Returned card — same-boot series, stock actually ran first
+
+Neither sequence completed. Three reports and ten marker files were archived
+read-only from AGONC8, all SHA-256 matched against the card. Stock has two
+validated returns and U512 ATTEMPT only. VDPL014 has one validated return and
+U256 ATTEMPT only. Both retain BUSY, neither has DONE, and neither failed
+launch left even a partial DEADLINE.BIN. Each completed report passed the full
+decoder; all 4,544 per-update refill flags and eligible pose/send counts matched
+its cold fixture, including 636 dense updates. The runner did not rearm.
+
+| Fixture / condition | Dense skips / VBlanks | Whole-level skips / VBlanks | VBlank wait (s) | SD mean / p95 (ms) |
+|---|---:|---:|---:|---:|
+| U1024 earlier cold | 105 / 741 | 453 / 4,997 | 12.022 | 5.270 / 5.514 |
+| U1024 stock, first | 106 / 742 | 463 / 5,007 | 12.010 | 5.269 / 5.500 |
+| U1024 VDPlet, first | 95 / 731 | 385 / 4,929 | 13.045 | 5.250 / 5.528 |
+| U256 earlier cold | 101 / 737 | 433 / 4,977 | 12.018 | 1.359 / 2.625 |
+| U256 stock, second | 109 / 745 | 443 / 4,987 | 13.047 | 1.360 / 2.625 |
+
+VDPlet saved 78 whole-level skips and 11 dense skips in the only comparable
+completed fixture; its second game could not enter the playfield. Stock U256
+had eight extra dense skips versus its earlier cold run, but *both* completed
+stock fixtures had ten extra whole-level skips over their respective cold
+references. No trend or leak is established. The failed launches do not
+establish a recurrence of the earlier MODE 20 → 0 null write.
+[Card checksums](../../../.build/console8-sameboot-r01/collected/card.sha256) ·
+[Decoded stats](../../../.build/console8-sameboot-r01/collected/comparison.json).
+
+VDPlet owner consultation: sent the raw-card paths, photo, guest mode-check
+and runner code to the current VDPlet owner (Pi chat delivery
+`nurples-c8-second-launch-mode20`, accepted). Requested a source-only
+assessment of MODE 0 → 20 and a discriminating observation before cleanup.
+The shared mailbox failed to parse its index; the chat carried the full request.
+
+Owner assessment (sealed v0.1.4-alpha source): a failed MODE 20 from
+single-buffered MODE 0 retries the previous mode. If recovery succeeds, the
+ordinary MODE reply describes the actual surface, not the requested mode or
+reason for refusal. Nothing in this evidence identifies a controller, viewport
+or Canvas failure, a heap leak or a stale reply. On the first mismatch, retain
+its geometry and take one fresh cursor-fenced mode query before exit cleanup
+or another SET: 0/16 again supports a real MODE 0 surface; 20/64 at 512×384
+points to reply attribution or a later transition. A firmware trace of the
+requested mode and changeMode return would distinguish a refused SET. This
+is advice only; no new test staged or run.
+
+### Two-launch MODE diagnostic — Smith approved November 28
+
+- C8-EDL-06 [ ] Freeze and stage one manual-start C8 test on published
+  v0.1.4-alpha: original U1024 followed immediately by U256, no reset.
+  Limit the guest change to U256's loading-check failure branch; on check 1
+  geometry mismatch save the original snapshot, issue exactly one existing
+  cursor-fenced mode query, and record the new mode/colours/dimensions or
+  timeout before cleanup. Do not issue another SET or turn a failure into a
+  pass. Preserve all original fixtures, reports, startup files and firmware.
+  Verify exact build inputs, branch target, captured data, clean success and
+  timeout handling before handoff. Use fresh isolated evidence on AGONC8.
+- C8-EDL-07 [ ] Smith invokes the diagnostic once from a fresh VDPlet boot;
+  collect both witnesses and report recovery versus changed reply, timeout,
+  or non-reproduction. No flash, hardware fault induction or stock rerun.
