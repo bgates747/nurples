@@ -171,3 +171,6 @@ The sole authoritative reference for all Olimex bench procedures is
 [/Agon/mystuff/agon-extender/docs/operations/olimex-bench/README.md](/Agon/mystuff/agon-extender/docs/operations/olimex-bench/README.md)
 and its linked supporting guides. Read it before preparing or operating a bench job.
 Do not maintain local copies or alternative bench procedures.
+
+For every new compatible Nurples Olimex packet, use the project-local
+[managed input profile](tools/olimex/README.md) before runner preflight.
