@@ -72,3 +72,11 @@ No second terrain layer for this run; Smith is considering it for later.
   formation-only A/B: it had no incoming starfield rows, and wave counts
   differ. Validate the new report internally instead of requiring R01's
   per-update pose counts.
+
+Staggered map SHA-256 `3c0a1bb154a4ad123d4914de8aa262a5518b3160447a500f08330f390d97ffa4`.
+The build reproduced both U256 controls before applying the private
+starfield and formation changes. Nine focused host tests passed.
+Private guest SHA-256 `3a6a48619374b0bcab8d1e60ca76ad8769be2e7cbf97a0e01fa736d3763dd746`;
+contract-1 job SHA-256 `7ed6fe2c9e064773f36829a8ab2ecf2c2c45e28d2454e9d694a29635a59f895e`.
+Host preflight passed on runner `7ae804f4`. Evidence will be kept in
+`.build/olimex/deployments/earth-stock-staggered-r01/`.

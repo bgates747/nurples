@@ -23,6 +23,7 @@ FONT_SOURCE = PROJECT_ROOT / "assets/fonts"
 FONT_TARGET = TARGET_DIR / "fonts"
 FONT_MANIFEST = ASM_DIR / "fonts_list.inc"
 CAMPAIGN_MANIFEST = PROJECT_ROOT / "maps/campaign.toml"
+STAGGERED_MAP = PROJECT_ROOT / "level-design/levels/01/staggered.tmx"
 
 
 def build_assets() -> None:
@@ -95,7 +96,8 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
     if stock_no_jit:
         if delta_arm != "u256":
             raise ValueError("The stock artwork isolation requires the U256 changed-frame fixture")
-        output = PROJECT_ROOT / ".build/earth-stock-no-jit-r01"
+        fixture = "earth-stock-staggered-r01" if staggered else "earth-stock-no-jit-r01"
+        output = PROJECT_ROOT / ".build" / fixture
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="nurples-assemble-") as temp_dir:
         staged_asm = Path(temp_dir) / "asm"
@@ -133,38 +135,9 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
             configure(staged_asm, TARGET_DIR, output, 4 if batch == 1024 else 1, batch == 256)
         if pace:
             from nurples_tools.loading_music import edit
-            if staggered:
-                from nurples_tools.maps import compile_map_manifest
-                level_dir = PROJECT_ROOT / "level-design/levels/01"
-                maps = compile_map_manifest(CAMPAIGN_MANIFEST, earth_source=level_dir/"staggered.tmx")
-                if maps.levels[0].runtime_rows != compile_map_manifest(CAMPAIGN_MANIFEST).levels[0].runtime_rows:
-                    raise ValueError("Staggered audition expects unchanged city art")
-                (staged_asm/maps.output_path.name).write_text(maps.text)
-                edit(staged_asm, "earth_march.inc", "equ 5*16", "equ 6*16")
-                path = staged_asm/"enemy_side_air.inc"
-                source = path.read_text()
-                start = source.index("    ; Admission sees tiles_row")
-                end = source.index("@wait:\n", start)
-                edit(staged_asm, path.name, source[start:end], """    ld a,(tiles_row)
-@wave_row:
-    cp 48
-    jr c,@rank
-    sub 48
-    jr @wave_row
-@rank:
-    sub 38 ; rear rank (Tiled Y+1 modulo 48)
-    cp 6
-    jr c,@valid
-    xor a
-@valid:
-    or a
-    jr z,@wait
-    rlca
-    rlca
-    rlca
-    rlca
-    ld hl,256
-""")
+            if staggered and not stock_no_jit:
+                from nurples_tools.earth_stock_no_jit import configure_staggered_map
+                configure_staggered_map(staged_asm, CAMPAIGN_MANIFEST, STAGGERED_MAP)
             edit(staged_asm, "nurples.asm", "main_loop:\n",
                  "    call pace_init\nmain_loop:\n    call pace_classify\n")
             edit(staged_asm, "nurples.asm", "    call vdu_vblank\n",
@@ -246,11 +219,18 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
                         raise ValueError(f"{delta_arm}: does not reproduce the measured control")
                     configure_delta(staged_asm)
                     if stock_no_jit:
-                        from nurples_tools.earth_stock_no_jit import CHANGED_HASH, configure_no_jit
+                        from nurples_tools.earth_stock_no_jit import (
+                            CHANGED_HASH, configure_no_jit, configure_staggered_map,
+                        )
                         subprocess.run([assembler, "nurples.asm", "deltajit.bin"], cwd=staged_asm, check=True)
                         if sha256((staged_asm / "deltajit.bin").read_bytes()).hexdigest() != CHANGED_HASH:
                             raise ValueError("Does not reproduce the accepted U256 changed-frame guest")
-                        configure_no_jit(staged_asm)
+                        configure_no_jit(staged_asm, starfield=staggered)
+                        if staggered:
+                            if sha256(STAGGERED_MAP.read_bytes()).hexdigest() != (
+                                    "3c0a1bb154a4ad123d4914de8aa262a5518b3160447a500f08330f390d97ffa4"):
+                                raise ValueError("Stock audition requires the reviewed staggered map")
+                            configure_staggered_map(staged_asm, CAMPAIGN_MANIFEST, STAGGERED_MAP)
             if native_smoke:
                 from nurples_tools.loading_music import edit
                 edit(staged_asm, "presentation_flow_states.inc", "    call game_new_session_init",
@@ -342,6 +322,8 @@ def main() -> None:
     actions.add_argument("--earth-frame-delta", choices=ARMS, help="deadline fixture omitting unchanged frame selects")
     actions.add_argument("--earth-stock-no-jit", action="store_true",
                          help="U256 changed-frame deadline fixture without streamed Earth artwork")
+    actions.add_argument("--earth-stock-staggered", action="store_true",
+                         help="U256 changed-frame deadline fixture with staggered Earth and resident starfield")
     actions.add_argument("--earth-pose-cost", choices=("direct", "sync", "golem"),
                          help="separate sparse CPU-side pose and MOS-call timing observer")
     actions.add_argument("--test-game", action="store_true", help="ordinary gameplay with D-to-die")
@@ -350,11 +332,13 @@ def main() -> None:
                          help="MAP-005 campaign audition: draw toggles and one DG conduit under a ship")
     args = parser.parse_args()
 
-    if arm := "u256" if args.earth_stock_no_jit else args.earth_frame_delta:
+    stock_no_jit = args.earth_stock_no_jit or args.earth_stock_staggered
+    if arm := "u256" if stock_no_jit else args.earth_frame_delta:
         assemble(earth_jit=True, pace="bombing", test_game=True, batch=256, auto_pair=True,
                  frame_trace=True, pose="native-direct", deadlines=True, delta_arm=arm,
                  sd_read_bytes=1024 if arm == "u1024" else 256 if arm.endswith("256") else 512,
-                 sync_deadlines=arm == "sync", async_deadlines=arm == "async", stock_no_jit=args.earth_stock_no_jit)
+                 sync_deadlines=arm == "sync", async_deadlines=arm == "async", stock_no_jit=stock_no_jit,
+                 staggered=args.earth_stock_staggered)
     elif args.assets:
         build_assets()
     elif any((args.earth_deadlines, args.earth_deadlines_sd256, args.earth_deadlines_sd512,
