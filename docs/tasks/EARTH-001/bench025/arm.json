@@ -1,0 +1,20 @@
+{
+  "id": "direct",
+  "cwd": "/test/nurples/bench025/direct",
+  "sd_program": "/test/nurples/bench025/direct/NTILE.BIN",
+  "agon": {
+    "path": "/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/bench025-offline-r01/bin/NTILE.bin",
+    "bytes": 8949,
+    "sha256": "9b73155a4a2e8e4d3c98b0502af6aa9a7d755538d832d17a348915aabea3b634"
+  },
+  "address": "040000",
+  "seconds": 15,
+  "success": "NURPLES TILE PASS",
+  "failure": "NURPLES TILE FAIL:",
+  "results": ["/test/nurples/bench025/direct/TILERPT.BIN"],
+  "report_validator": {
+    "path": "/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/bench025-offline-r01/validate_report.py",
+    "bytes": 1839,
+    "sha256": "dc78ed5a89708f7f0076b044b6cd621ea2f777a2ec9f62f1eede86e298f365af"
+  }
+}
