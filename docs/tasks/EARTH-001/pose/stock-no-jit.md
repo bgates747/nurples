@@ -1,5 +1,10 @@
 # EARTH-001 — Stock VDP without streamed Earth artwork
 
+Disabling streamed Earth artwork eliminated missed VBlanks in this stock-VDP
+run, but the usual top-of-screen scanline errors persisted during dense enemy
+formations. A staggered layout will test whether reducing vertical sprite
+overlap helps without changing the enemies' movement.
+
 Smith directed this follow-up after accepting changed-frame sends. Run the
 existing unattended U256 direct changed-frame workload on upstream stock
 Bistromathics. Leave the commissioned EMOS, P4 and startup files unchanged.
@@ -15,7 +20,7 @@ Bistromathics. Leave the commissioned EMOS, P4 and startup files unchanged.
 - [x] Report all and dense (eight or more eligible poses) missed VBlanks and
   their denominators from EDL1. Require zero streamed read/upload events and
   compare the per-update pose workload to the accepted changed-frame replay.
-- [ ] Record visible sprite/top-line/incoming-row scanout defects on the
+- [x] Record visible sprite/top-line/incoming-row scanout defects on the
   physical display separately. No inference from frame skips.
 
 This is a private measurement fixture, not a change to the shipping game.
@@ -36,8 +41,9 @@ before the fixture and confirmed the same boot afterward.
   changed-frame replay: 22,754 eligible poses; 2,827 frame selects sent,
   19,927 omitted, and 48,335 total eligible pose sends. No gameplay
   or sprite-density change was needed to achieve the timing result.
-- **Scanout:** Oryx cue returned success; visual verdict pending. The
-  trace neither measures nor rules out sprite or scanline artifacts.
+- **Scanout:** Smith saw the usual top-of-screen scanline errors during
+  dense sprite formations despite the zero-skip timing result. This is a
+  visual observation, not a count or a measured per-line sprite limit.
 
 Frozen contract-1 job SHA-256 `5f789b5b4e299bd4ebed47cdb7001aec069a1beb9068d99e2e1291d6219eb7ad`.
 Private evidence: `.build/olimex/deployments/earth-stock-no-jit-r01/evidence/`;
@@ -45,3 +51,24 @@ Private evidence: `.build/olimex/deployments/earth-stock-no-jit-r01/evidence/`;
 `a9155c377abdb8ce75c52762646d568c273357ea03d304710426d632cf8d5892`.
 Production VDPlet v0.1.4-alpha was restored and verified on app0. The
 scheduler confirmed release after joined handback.
+
+## Follow-up — staggered enemy formations
+
+Smith asked to run the existing `level-design/levels/01/staggered.tmx`
+with the regular resident starfield on stock Bistromathics. Use its existing
+six-rank admission timing and march length, not a new movement program. The
+staggered map has five waves of twelve ships instead of six; all 943 terrain
+cells and later maps match the original. Keep the R01 changed-frame sends,
+bombing, music and timing fences. Scroll in the normal resident stars from
+the first play row onward, with no streamed Earth artwork or closing strips.
+No second terrain layer for this run; Smith is considering it for later.
+
+- EARTH-001-POSE-38 [ ] Build the private staggered/starfield variant from the
+  pinned R01 fixture and run it once on the same stock VDP, with a fresh
+  mainboard reset, spoken cue, report collection and production handback.
+
+- EARTH-001-POSE-39 [ ] Record scroll shudder and top-line artifacts from the
+  display separately from all/dense missed VBlanks. R01 is context, not a
+  formation-only A/B: it had no incoming starfield rows, and wave counts
+  differ. Validate the new report internally instead of requiring R01's
+  per-update pose counts.
