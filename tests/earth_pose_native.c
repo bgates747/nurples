@@ -5,11 +5,15 @@
 #include "vdplet.h"
 extern int32_t vdplet_entry(const vdplet_host_v1 *, const vdplet_request_v1 *);
 static uint8_t data[193], expected[480];
-static unsigned expecting, borrowed, fail_submit;
+static uint8_t descriptor[]={1,0x2b};
+static unsigned expecting, borrowed, fail_submit, available=193;
 static int32_t acquire(void *c, uint16_t id, uint16_t access, uint32_t offset,
                        uint32_t n, vdplet_view_v1 *out) {
-    assert(!c && id==23 && !borrowed && access==VDPL_READ && !offset && n==193);
-    borrowed=1; out->lease=7; out->bytes=n; out->data=data; return VDPL_OK;
+    assert(!c && !borrowed && access==VDPL_READ && !offset);
+    if (id==23 && n==2) out->data=descriptor;
+    else if (id==0x2b01 && (n==193 || n==6) && n<=available) out->data=data;
+    else return VDPL_E_BUFFER;
+    borrowed=1; out->lease=7; out->bytes=n; return VDPL_OK;
 }
 static int32_t release(void *c, uint32_t lease) {
     assert(!c && borrowed && lease==7); borrowed=0; return VDPL_OK;
@@ -26,6 +30,11 @@ int main(void) {
     vdplet_request_v1 r={.struct_bytes=sizeof(r),.operation=VDPL_INIT};
     assert(!vdplet_entry(&h.base,&r));
     r.operation=VDPL_RUN; r.argument_buffer=23; r.argument_bytes=193;
+    assert(vdplet_entry(&h.base,&r)==VDPL_E_ARGUMENT && !borrowed);
+    r.argument_bytes=2;
+    available=1; assert(vdplet_entry(&h.base,&r)==VDPL_E_BUFFER && !borrowed);
+    available=193; descriptor[1]=0; assert(vdplet_entry(&h.base,&r)==VDPL_E_BUFFER && !borrowed);
+    descriptor[1]=0x2b;
     const unsigned counts[]={0,1,12,32,3};
     for (unsigned k=0;k<5;k++) {
         unsigned n=counts[k]; data[0]=n; expecting=15*n;
@@ -43,7 +52,7 @@ int main(void) {
     data[2]=6; assert(vdplet_entry(&h.base,&r)==VDPL_E_ARGUMENT && !borrowed);
     data[1]=44; data[2]=0; assert(vdplet_entry(&h.base,&r)==VDPL_E_ARGUMENT);
     data[0]=33; assert(vdplet_entry(&h.base,&r)==VDPL_E_ARGUMENT && !borrowed);
-    memset(data,0,6); data[0]=4; data[3]=48; r.entry_id=1;
+    memset(data,0,6); data[0]=4; data[3]=48; r.entry_id=1; available=6;
     assert(!vdplet_entry(&h.base,&r) && !borrowed);
     data[0]=5; assert(vdplet_entry(&h.base,&r)==VDPL_E_ARGUMENT);
     r.operation=VDPL_FINI; assert(!vdplet_entry(&h.base,&r));

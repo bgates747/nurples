@@ -55,7 +55,8 @@ def check_assets() -> None:
 
 def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=False, spawn_review=False,
              test_game=False, batch=0, auto_pair=False, frame_trace=False, pose=None, pose_cost=False,
-             native_smoke=False, deadlines=False, sd_read_bytes=1024, sync_deadlines=False, async_deadlines=False) -> None:
+             native_smoke=False, deadlines=False, sd_read_bytes=1024, sync_deadlines=False, async_deadlines=False,
+             delta_arm=None) -> None:
     registry(PROJECT_ROOT)
     assembler = shutil.which("ez80asm") or str(
         Path.home() / ".local/bin/ez80asm"
@@ -89,6 +90,8 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
         if sync_deadlines or async_deadlines:
             transport = "async" if async_deadlines else "sync"
             output = PROJECT_ROOT / f".build/earth-deadlines-{transport}-aligned-r01"
+    if delta_arm:
+        output = PROJECT_ROOT / ".build/earth-frame-delta-r01" / delta_arm
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="nurples-assemble-") as temp_dir:
         staged_asm = Path(temp_dir) / "asm"
@@ -227,6 +230,17 @@ def assemble(*, scanout_fixture=False, earth_jit=False, pace=None, staggered=Fal
                             raise ValueError("Not the timed aligned synchronous control")
                         edit(staged_asm, "sprites.inc", "pose_async: equ 0", "pose_async: equ 1")
                         edit(staged_asm, "earth_pose.inc", "    rst.lil 08h\n", "    call dl_pose_async_send\n")
+                if delta_arm:
+                    import json
+                    from nurples_tools.frame_delta import configure as configure_delta
+                    if delta_arm in ("a512", "a256"):
+                        edit(staged_asm, "earth_jit.inc", "/control/earth.agnb", "/aligned/earth.agnb")
+                    jobs = json.loads((PROJECT_ROOT / "docs/tasks/EARTH-001/pose/olimex-deadlines-r32-r01.json").read_text())
+                    control, = (j["agon"] for j in jobs["fixtures"] if j["id"] == delta_arm)
+                    subprocess.run([assembler, "nurples.asm", "delta-base.bin"], cwd=staged_asm, check=True)
+                    if sha256((staged_asm / "delta-base.bin").read_bytes()).hexdigest() != control["sha256"]:
+                        raise ValueError(f"{delta_arm}: does not reproduce the measured control")
+                    configure_delta(staged_asm)
             if native_smoke:
                 from nurples_tools.loading_music import edit
                 edit(staged_asm, "presentation_flow_states.inc", "    call game_new_session_init",
@@ -314,6 +328,8 @@ def main() -> None:
     actions.add_argument("--earth-deadlines-sd512", action="store_true", help="same EDL1 trace, two SD rows every other update")
     actions.add_argument("--earth-deadlines-sync", action="store_true", help="aligned 512-byte EDL1 with synchronous pose batches")
     actions.add_argument("--earth-deadlines-async", action="store_true", help="same aligned EDL1 with asynchronous pose batches")
+    from nurples_tools.frame_delta import ARMS
+    actions.add_argument("--earth-frame-delta", choices=ARMS, help="deadline fixture omitting unchanged frame selects")
     actions.add_argument("--earth-pose-cost", choices=("direct", "sync", "golem"),
                          help="separate sparse CPU-side pose and MOS-call timing observer")
     actions.add_argument("--test-game", action="store_true", help="ordinary gameplay with D-to-die")
@@ -322,7 +338,12 @@ def main() -> None:
                          help="MAP-005 campaign audition: draw toggles and one DG conduit under a ship")
     args = parser.parse_args()
 
-    if args.assets:
+    if arm := args.earth_frame_delta:
+        assemble(earth_jit=True, pace="bombing", test_game=True, batch=256, auto_pair=True,
+                 frame_trace=True, pose="native-direct", deadlines=True, delta_arm=arm,
+                 sd_read_bytes=1024 if arm == "u1024" else 256 if arm.endswith("256") else 512,
+                 sync_deadlines=arm == "sync", async_deadlines=arm == "async")
+    elif args.assets:
         build_assets()
     elif any((args.earth_deadlines, args.earth_deadlines_sd256, args.earth_deadlines_sd512,
               args.earth_deadlines_sync, args.earth_deadlines_async)):

@@ -1,0 +1,29 @@
+{
+  "schema": 3,
+  "transfer": "uart",
+  "namespace": "earth-pose-r03-visual2",
+  "firmware": {},
+  "preserve": {
+    "/autoexec.txt": "ed403e17f90a22c634afa0de3cad65451bc52da86bde6da084abe42fac3b7c64",
+    "/emos/sdserve.bin": "98492acc7dcd29e484ef76c69026e8801375738c33c617ba61a94d8481151f08"
+  },
+  "fixtures": [
+    {
+      "id": "smoke",
+      "cwd": "/test/earth-pose-r03-visual2/smoke",
+      "sd_program": "/test/earth-pose-r03-visual2/smoke/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-pose-r03/smoke/nurples.bin",
+        "bytes": 126345,
+        "sha256": "55470d250f5df2108306f2d06655333a5c24550ee9dd77d0d3f3fb625c95bb56"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "POSE SMOKE OK",
+      "failure": "POSE SMOKE FAILED",
+      "results": [
+        "/test/earth-pose-r03-visual2/smoke/SMOKE.BIN"
+      ]
+    }
+  ]
+}

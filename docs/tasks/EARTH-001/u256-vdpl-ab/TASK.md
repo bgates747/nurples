@@ -9,19 +9,17 @@ dense-frame pacing. No gameplay, timing, asset, or production changes.
   current bench packet and reviewed manifest. Configured offline preflight,
   operator readiness, scorer tests and historical U256 replay passed.
 
-- EARTH-001-U256-VDPL-02 [ ] Reserve the bench, verify checkout, and stage
-  only the required files. Use the shared target checker before staging
-  and immediately before dispatch of each candidate phase.
+- EARTH-001-U256-VDPL-02 [x] Verified checkout, retained assets and staged
+  the two fixtures and candidate using the refreshed startup pin. The
+  shared-target checker passed before staging and candidate dispatch.
 
-- EARTH-001-U256-VDPL-03 [ ] Install or reuse the exact shared VDP image and
-  verify it. With the same P4 and EMOS throughout, reset the mainboard once
-  before each arm, prove distinct admitted boot IDs, and collect both
-  validated EDL1 reports over UART. Run direct first, changed-frame second.
+- EARTH-001-U256-VDPL-03 [x] Installed and verified the exact shared image.
+  Reset once before each arm, proved distinct boot IDs and collected both
+  validated EDL1 reports via UART, direct first.
 
-- EARTH-001-U256-VDPL-04 [ ] Require matched per-update refill and eligible
-  pose counts. Report eligible frame selects, pose bytes, dense and total
-  skipped / VBlanks, and any invalid samples. Restore verified production
-  and check in. Stop on the first unexpected fault; do not replay.
+- EARTH-001-U256-VDPL-04 [x] Verified matching per-update workload,
+  reported traffic and skips, restored verified production and checked
+  in. The scheduler confirmed release. No replay.
 
 ## Execution contract
 
@@ -74,3 +72,96 @@ dense-frame pacing. No gameplay, timing, asset, or production changes.
   skips, 120 dense skips and 22,754 eligible frame selects. A deliberately
   inconsistent serial total was rejected. These are decoder checks, not new
   performance results.
+
+Scheduler confirmed Nurples first in the FIFO behind Rally. Wait for the
+slot-open message, recheck the runner and shared pin, then launch the
+standard detached bench completion service with
+`/Agon/mystuff/olimex-bench/.venv/bin/python` and this silo's `run.py run`.
+Put the service log beside the packet (the launcher owns creation of the
+fresh `evidence/` root). Allow 3,600 seconds for the bounded batch and
+completion notification. Check in only after the joined handback.
+
+## December 2 — stopped before staging
+
+The slot opened. Offline preflight and the shared app guard passed again.
+Checkout verified production v0.1.4-alpha on app0, with no pending firmware
+operation. The detached worker started the foreground UART listener for the
+read-only retained-asset check. The runner's bounded startup-file check
+rejected `/autoexec.txt` against the packet's frozen identity before any
+asset metadata verification or standard stage phase.
+
+The [service log](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/u256-vdpl-ab-r01/u256-vdpl-ab-r01.log)
+and adjacent terminal receipt record exit 1. No fixture or firmware was
+uploaded, no reset or RUN occurred, and there are no A/B results. The
+listener's EXIT was not witnessed; no handback was attempted. The scheduler
+still shows this operator as active. Preserve the original evidence and
+wait for Smith's disposition before diagnosis, retry, or check-in.
+
+Smith confirmed the installed startup file is correct (Extender chat,
+message `01a2387e-ec18-7c80-8d13-fdf9d85756a9`). Under the unchanged grant,
+Nurples made one read-only bounded capture on the original listener.
+[Capture receipt](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/u256-vdpl-ab-r01/startup-capture-r01/capture.json):
+40 bytes, SHA-256
+`91428508c4a8192afb4706057bec28f071b45488294752c70b753bfb73b9f542`.
+Extender received the file path and digest. No card write, EXIT, reset or
+stage. Awaiting the refreshed packet and listener disposition.
+
+Extender refreshed the contract-1 job in
+`.build/olimex/deployments/u256-vdpl-ab-r01-startup-rebind-r01/`:
+SHA-256 `9f382f5496cc329cc7368badc424ff8dbb17e36ce8ab723176d42834071028d8`.
+Verified only the startup identity changed. The captured startup contains
+keyboard setup, not a fixture invocation. Under the same grant, the
+commissioned EXIT succeeded and a fresh MOS witness confirmed idle state.
+Launched `nurples-u256-vdpl-ab-startup-r01.service` with the refreshed
+packet and a new evidence root. Await the joined notification before
+check-in or any continuation.
+
+## December 2 — matched Olimex result
+
+Both arms ran on the verified `19074207…` app on slot 1, with distinct
+boot witnesses (208443671 and 208443673) and no mid-arm reboot. Both
+completed 4,544 updates, including the same 636 dense updates. The
+per-update refill flags and eligible pose counts match. The two 45,473-byte
+EDL1 reports passed UART digest reconciliation, structure and serial-counter
+checks.
+
+| Measure | U256 direct | Changed-frame |
+| --- | ---: | ---: |
+| Eligible formation frame selects | 22,754 | 2,827 |
+| Frame selects / update | 5.01 | 0.62 |
+| Frame selects / elapsed second (nominal 60 Hz) | 266.65 | 34.14 |
+| Eligible frame selects during dense updates | 5,526 | 678 |
+| Peak frame selects on a dense update | 10 | 9 |
+| Dense updates with no frame select | 0 | 510 |
+| Eligible pose command bytes | 341,310 | 261,602 |
+| Dense skipped / VBlanks | 137 / 773 | 102 / 738 |
+| Whole-level skipped / VBlanks | 576 / 5,120 | 424 / 4,968 |
+
+The candidate omitted 19,927 frame selects (87.6%) and saved 79,708
+eligible pose bytes (23.4%). It missed 35 fewer dense VBlanks and 152
+fewer over the whole level. Dense-frame select bursts still reached nine,
+despite 510 dense updates with none. SD p95 was 2.861 vs 2.847 ms over
+3,583 reads each. These are one matched pair, not a repeatability or
+visual-quality verdict. The wire totals are derived from eligible
+formation commands, not a full UART capture.
+
+### Decision — keep changed-frame sends
+
+Smith accepted the optimization on December 2. Keep it when layering
+later pose optimizations; use the changed-frame U256 arm as the baseline
+for those comparisons. Preserve the original always-send build as a
+historical control. Keep movement and animation timing unchanged, and
+send the frame when the slot's current frame is unknown (including first
+use, reuse or invalidation).
+
+- EARTH-001-U256-VDPL-05 [ ] Carry the accepted optimization into the
+  normal game path and qualify that integration separately. This A/B
+  changed only the private test fixture, not the production game.
+
+[Decoded results](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/u256-vdpl-ab-r01-startup-rebind-r01/evidence/comparison.json)
+and adjacent raw reports remain in the refreshed evidence root. Stage
+took 46.60 s, install 81.38 s, the run-and-collection phases 122.68 s
+and 120.02 s, restore 78.81 s, and handback 3.51 s (supervisor wall time).
+Production `1698d5ce…` was verified back on app0 by the compact target
+digest, and joined handback confirmed working MOS, listener offline,
+transfers idle and serial handles free. The scheduler confirmed release.

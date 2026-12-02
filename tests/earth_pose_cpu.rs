@@ -4,6 +4,10 @@ use ez80::{Cpu, Machine, Reg16};
 use std::{collections::HashMap, env, fs, path::Path};
 #[path="earth_music_queue.rs"]
 mod music_queue;
+#[path="earth_deadlines_cpu.rs"]
+mod deadlines;
+#[path="earth_frame_delta_cpu.rs"]
+mod frame_delta;
 
 struct Ram(Vec<u8>, usize, Option<u16>);
 impl Machine for Ram {
@@ -74,6 +78,12 @@ impl Test {
                 assert!(self.borrowed.is_none(), "overlap with previous transfer");
                 let bytes = self.m.0[at..at+n].to_vec();
                 self.packets.push(bytes.clone());
+                // Only in the deadline attribution test: advance the simulated
+                // MOS epoch inside the actual linked synchronous send.
+                if self.s.contains_key("dl_active") && self.m.peek(deadlines::STEP) != 0 {
+                    let raw = self.m._peek24(deadlines::CLOCK) + u32::from(self.m.peek(deadlines::STEP));
+                    self.m._poke24(deadlines::CLOCK, raw & 0xffffff);
+                }
                 if op == 0xcf {
                     assert_eq!(self.c.state.reg.get24(Reg16::DE), self.s["pose_callback"]);
                     self.borrowed = Some((at, bytes.clone()));
@@ -88,7 +98,7 @@ impl Test {
                         let token=bytes[7];
                         let (k,v)=match bytes[6] {
                             1=>{assert_eq!(&bytes[11..13], &[0,0x2b]); (2,0x9471)},
-                            2=>{assert_eq!(&bytes[11..], &[0x71,0x94,1,0,1,0x2b]);
+                            2=>{assert_eq!(&bytes[11..], &[0x71,0x94,1,0,2,0x2b]);
                                 if self.final_error {(5,1)} else {(3,0)}},
                             3=>{assert_eq!(&bytes[11..], &[0x71,0x94]); (3,0)},
                             4=>{(4,if bytes[11]==24 {self.profile} else {0})},
@@ -209,7 +219,7 @@ impl Test {
                 assert_eq!(p[9] as usize,1+6*n);
                 assert_eq!(p[10],0);assert_eq!(p[11] as usize,n);
                 assert_eq!(&p[12..i],state);
-                assert_eq!(&p[i..],&[23,0,0xd8,12,0,1,2,0,0,0,0,0x71,0x94,0,0,1,0x2b]);
+                assert_eq!(&p[i..],&[23,0,0xd8,12,0,1,2,0,0,0,0,0x71,0x94,0,0,2,0x2b]);
             } else if mode != "golem" && mode != "native" {
                 assert_eq!(self.packets.concat(),expected);
             }
@@ -291,6 +301,20 @@ fn cost_check(root: &Path, original: &Path, arm: &str, eps: &[u8], dest: &Path) 
 }
 fn main() {
     let args:Vec<_>=env::args().collect();
+    if args[1]=="--frame-delta" {
+        frame_delta::check(Path::new(&args[2]), &args[3]);
+        return;
+    }
+    if args[1]=="--deadlines" {
+        assert_eq!(args.len(),3);
+        deadlines::check(Path::new(&args[2]));
+        return;
+    }
+    if args[1]=="--arm" {
+        assert_eq!(args.len(),4);
+        Test::load(Path::new(&args[3])).check(&args[2]);
+        return;
+    }
     if args[1]=="--music-shape" {
         assert!((5..=6).contains(&args.len()));
         music_queue::profile(Path::new(&args[2]),args[3].parse().unwrap(),args[4].parse().unwrap(),

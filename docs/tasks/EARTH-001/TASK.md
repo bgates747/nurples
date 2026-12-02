@@ -14,6 +14,67 @@ The ordinary dev build and both aligned fixtures draw the Kenney Structures
 layer with the regular tile renderer. Spawn markers are independent even when
 placed over a structure. The original baked-strip description below is historical.
 
+## Shared VDPL development target — November 30
+
+New or resumed VDPL development tests use only the
+[shared dev-target manifest](/Agon/mystuff/agon-vdplet/build/dev-target/manifest.json)
+and its matching SDK. The app is
+`/Agon/mystuff/agon-vdplet/build/dev-target/firmware.bin`, 1,170,176 bytes,
+SHA-256 `19074207c7d416899a7c4260bcd0b966214de4d9a84885ad918370030e501284`.
+Smith's directive was verified in VDPlet chat
+`01a2249e-7897-73a1-846a-6aa8d5afaef4`, message
+`01a22ea7-7f97-71e0-b6d9-ef941f069215`. See
+[VDPlet's selection record](/Agon/mystuff/agon-vdplet/docs/DEV-TARGET.md)
+at `c031172b4609f1a022d3ad77a6ac1191ab689d48`.
+
+- EARTH-001-VDPL-TARGET-01 [x] Bound future native and typed pose plans to
+  the shared image. The matching SDK exposes both `vdu_submit` and typed
+  `sprite_poses`; that is a header check, not validation of either game arm.
+  Before any approved A/B, qualify both arms on the same exact app and
+  preserve the matched workload and visual acceptance gates.
+
+- EARTH-001-VDPL-TARGET-02 [ ] Hold the pending Console 8 `NURPMODE`
+  run (C8-EDL-07). It specifically reproduces a MODE transition from
+  production v0.1.4-alpha; using the shared snapshot would answer a
+  different question. Resume only after Smith disposes of that distinction.
+  The staged card files and original evidence remain unchanged.
+
+- EARTH-001-VDPL-TARGET-03 [ ] At the next shared-target fixture preparation,
+  save its reviewed manifest and record the required ABI, services and setup.
+  Gate normal staging and queued dispatch with the shared checker as
+  described below. No shared-target packet is currently queued.
+
+Use the
+[approved preflight contract](/Agon/mystuff/agon-vdplet/docs/tasks/VDPL-063/DEV-TARGET-PREFLIGHT.md)
+(Smith's message `01a22ec9-25bd-7020-9aaa-e59a31f2a927`, checker at
+`4f777dd03a644b84c3e02df00650bccf0f0d8f87`). In the next packet's staging
+launcher, and again in the queued worker immediately before it dispatches
+the bench command, put this checker on the left of `&&`:
+
+```bash
+/Agon/mystuff/agon-vdplet/.venv/bin/python \
+  /Agon/mystuff/agon-vdplet/tools/check_dev_target.py \
+  --pinned-manifest "$fixture_vdpl_manifest" \
+  --job-app-sha256 "$job_app_sha256" \
+  --app "$job_app_path" && normal_bench_command
+```
+
+Here `normal_bench_command` stands for the exact commissioned runner
+command in the packet. Read the app path and digest from the frozen job,
+not from the current shared manifest. For a verified installed-image
+reuse packet with no local app, omit only `--app`; keep the frozen expected
+image digest and the normal bench verification receipt. Do not rely on a
+pre-queue check for dispatch. A nonzero exit stops the job. If the provider,
+SDK or qualification changes, review the actual changes against the
+fixture's dependencies and record the decision. Hold and alert Smith if
+compatibility is uncertain; rebind and recheck only after a documented
+compatibility review.
+
+Do not rewrite older firmware pins, relabel the stock or production
+comparisons, or run an archived packet as a new VDPL test. The dev-target
+is a host snapshot, not a commissioned Olimex default or an SD deployment
+instruction. The separate production-only runner regression remains on hold.
+
 ## Earth formation pose sends — proposed synchronous comparison
 
 ### Authorized execution order

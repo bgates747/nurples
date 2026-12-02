@@ -1,0 +1,63 @@
+{
+  "schema": 3,
+  "transfer": "uart",
+  "namespace": "earth-pose-r03",
+  "firmware": {},
+  "preserve": {
+    "/autoexec.txt": "ed403e17f90a22c634afa0de3cad65451bc52da86bde6da084abe42fac3b7c64",
+    "/emos/sdserve.bin": "98492acc7dcd29e484ef76c69026e8801375738c33c617ba61a94d8481151f08"
+  },
+  "fixtures": [
+    {
+      "id": "smoke",
+      "cwd": "/test/earth-pose-r03/smoke",
+      "sd_program": "/test/earth-pose-r03/smoke/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-pose-r03/smoke/nurples.bin",
+        "bytes": 126345,
+        "sha256": "55470d250f5df2108306f2d06655333a5c24550ee9dd77d0d3f3fb625c95bb56"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "POSE SMOKE OK",
+      "failure": "POSE SMOKE FAILED",
+      "results": [
+        "/test/earth-pose-r03/smoke/SMOKE.BIN"
+      ]
+    },
+    {
+      "id": "native-direct",
+      "cwd": "/test/earth-pose-r03/native-direct",
+      "sd_program": "/test/earth-pose-r03/native-direct/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-pose-r02/native-direct/nurples.bin",
+        "bytes": 123910,
+        "sha256": "1e9c3aed753566a4f94fd2717266d079a1f36fa51d8b41c4b6c0216a0cb29177"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-pose-r03/native-direct/POSE.BIN"
+      ]
+    },
+    {
+      "id": "native",
+      "cwd": "/test/earth-pose-r03/native",
+      "sd_program": "/test/earth-pose-r03/native/nurples.bin",
+      "agon": {
+        "path": "/Agon/mystuff/nurples/.build/earth-pose-r03/native/nurples.bin",
+        "bytes": 126060,
+        "sha256": "8498c7c247221df91df743e530c897845052b3533fcd60af63a1e02ba21a0d68"
+      },
+      "address": "040000",
+      "seconds": 300,
+      "success": "EARTH AB SAVED",
+      "failure": "EARTH AB FAILED",
+      "results": [
+        "/test/earth-pose-r03/native/POSE.BIN"
+      ]
+    }
+  ]
+}

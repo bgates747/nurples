@@ -13,12 +13,18 @@ int32_t vdplet_entry(const vdplet_host_v1 *h, const vdplet_request_v1 *r) {
     if (!v || !r || r->struct_bytes < sizeof(*r)) return VDPL_E_ABI;
     if (r->operation == VDPL_INIT) { submissions = poses = 0; return VDPL_OK; }
     if (r->operation == VDPL_FINI) return VDPL_OK;
-    if (r->operation != VDPL_RUN || r->entry_id > 1 || r->argument_bytes != ARG_BYTES)
+    if (r->operation != VDPL_RUN || r->entry_id > 1 || r->argument_bytes != 2)
         return VDPL_E_ARGUMENT;
     vdplet_view_v1 input;
     input.struct_bytes = sizeof(input);
     input.lease = 0;
-    int32_t rc = h->buffer_acquire(h->context, r->argument_buffer, VDPL_READ, 0, ARG_BYTES, &input);
+    int32_t rc = h->buffer_acquire(h->context, r->argument_buffer, VDPL_READ, 0, 2, &input);
+    if (rc) return rc;
+    uint16_t id = input.data[0] | ((uint16_t)input.data[1] << 8);
+    rc = h->buffer_release(h->context, input.lease);
+    if (rc) return rc;
+    input.lease = 0;
+    rc = h->buffer_acquire(h->context, id, VDPL_READ, 0, r->entry_id ? 6 : ARG_BYTES, &input);
     if (rc) return rc;
     // One final acknowledged check: silent RUN errors must never yield a
     // falsely "fast" report. Both totals are little-endian 24-bit on eZ80.

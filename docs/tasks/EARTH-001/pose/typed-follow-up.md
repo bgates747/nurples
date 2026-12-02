@@ -16,17 +16,15 @@ part of this test.
   witness and scored images under this test only. The historical packets
   remain retired. The shared `19074207…` pin is unchanged.
 
-- EARTH-001-TYPED-03 [ ] Compare the visible sprite frame/position and
-  backend selection, lifecycle and refresh on the approved target before
-  timing. Stop on panic, rejection, or output mismatch. Retain the
+- EARTH-001-TYPED-03 [x] The joined smoke arms matched both post-refresh
+  frame hashes and the ordered semantic trace. The untimed Earth runs
+  matched the complete pose and lifecycle trace before timing. Retain the
   [prior failed smoke and correction](/Agon/mystuff/agon-vdplet/docs/tasks/VDPL-063/OLIMEX.md#offline-registry-results).
 
-- EARTH-001-TYPED-04 [ ] On the same approved timed image, compare the
-  R03 VDU and typed arms with identical guest traffic, assets, pose table,
-  fences and fresh mainboard boots. Require the saved R03 per-update
-  workload and report dense and whole-level misses. A successful R03
-  comparison does not establish the incremental benefit in a
-  changed-frame game; leave the accepted changed-frame optimization intact.
+- EARTH-001-TYPED-04 [x] Both orders matched the archived R03 work and
+  passed the scored run checks after fresh boots. The typed arm missed
+  fewer VBlanks in both orders. This does not establish its incremental
+  benefit after changed-frame sends; preserve that accepted optimization.
 
 Smith's December 2 approval is message
 `01a23893-6dfa-7502-8e5f-8813c8e883f1` in Nurples chat
@@ -88,3 +86,46 @@ with a 10,800-second outer ceiling, preserving individual runner bounds
 and the 300-second maximum application wait per arm. Based on the recent
 U256 timings, expect roughly 20 minutes total excluding queue time; the
 diagnostic image is not scored and may run slower.
+
+Frozen on dev at `076e4f3080246ead6d2bff72d0d8e99ccd50c126`. The FIFO
+request was accepted for delivery. Wait for the slot-open and verified
+production handback before any device access.
+
+The scheduler opened the slot. Fresh configured preflight passed and the
+installed inventory proved production `1698d5ce…` on app0. Started
+`nurples-typed-pose-r03.service` under the held grant. The
+[supervisor log](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/typed-pose-registry-r03/typed-pose-r03.log)
+and adjacent joined receipt are the next evidence. Do not replay.
+
+## Hardware result — December 2
+
+Both smokes returned successfully, reported one submission and one pose,
+and matched two distinct post-refresh MODE 20 frame fingerprints as well
+as the ordered backend trace. Both untimed Earth runs matched all
+151,744 trace records by digest. No panic or rejected invocation occurred.
+
+On the uninstrumented `d5caf877…` image both timed orders matched all
+4,544 updates, including 636 dense, 3,769 native submissions and
+22,754 eligible poses. All eight game invocations had distinct,
+witnessed post-reset boot IDs. Guest traffic was the same across methods.
+
+| Timing order | VDU whole skips / VBlanks | Typed whole | VDU dense | Typed dense |
+| --- | ---: | ---: | ---: | ---: |
+| VDU then typed | 285 / 4,829 | 233 / 4,777 | 62 / 698 | 48 / 684 |
+| Typed then VDU | 290 / 4,834 | 236 / 4,780 | 63 / 699 | 51 / 687 |
+
+Mean missed VBlanks fell from 287.5 to 234.5 whole-level (**18.4% fewer**)
+and 62.5 to 49.5 dense (**20.8% fewer**). This supports keeping the typed
+service as a candidate for base VDPL. It does not validate every app
+or establish a gain over a changed-frame baseline, and is not a
+promotion. Whole-level observed run-and-collect wall times were
+116.36–116.61 s for VDU and 115.86–116.01 s for typed; they include
+host work and are not the game cadence metric.
+
+[Smoke parity](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/typed-pose-registry-r03/witness/evidence/smoke-parity.json)
+· [Earth trace parity](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/typed-pose-registry-r03/witness/evidence/earth-parity.json)
+· [Scored timings](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/typed-pose-registry-r03/scored/evidence/scores.json)
+· [Joined production handback](/home/smith/Agon/mystuff/nurples/.build/olimex/deployments/typed-pose-registry-r03/scored/evidence/handback/handback.json).
+Both images were returned to verified production `1698d5ce…` app0;
+the final handback proved MOS and idle transfers. The scheduler
+confirmed release and opened Rally's slot. The shared app was not changed.

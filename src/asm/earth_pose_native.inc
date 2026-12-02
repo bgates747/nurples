@@ -3,6 +3,7 @@
 ; No firmware modifications. No timer or asynchronous output in the client.
 native_asset: equ 02b00h
 native_args:  equ 02b01h
+native_descriptor: equ 02b02h
 pose_eligible: db 0
 pose_frame_n: db 0
 pose_frame_sends: db 0
@@ -327,10 +328,10 @@ native_load: db 23,0,0d8h,14,0,1,1,3,0,1,0
     dw native_asset,native_blob_end-native_blob,0,0
 native_run: db 23,0,0d8h,12,0,1,2,0,0,0,0
 native_handle: dw 0
-    dw 0,native_args
+    dw 0,native_descriptor
 native_finish: db 23,0,0d8h,12,0,1,2,4,0,1,0
 native_finish_handle: dw 0
-    dw 1,native_args
+    dw 1,native_descriptor
 native_unload: db 23,0,0d8h,8,0,1,3,5,0,1,0
 native_unload_handle: dw 0
 native_check_counts:
@@ -341,6 +342,12 @@ native_check_counts:
 native_sends: dl 0
 native_poses: dl 0
 native_buffers:
+    db 23,0,160
+    dw native_descriptor
+    db 2,23,0,160
+    dw native_descriptor
+    db 0
+    dw 2,native_args
     db 23,0,160
     dw native_args
     db 2,23,0,160
