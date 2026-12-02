@@ -165,7 +165,7 @@ is advice only; no new test staged or run.
 
 ### Two-launch MODE diagnostic — Smith approved November 28
 
-- C8-EDL-06 [ ] Freeze and stage one manual-start C8 test on published
+- C8-EDL-06 [x] Freeze and stage one manual-start C8 test on published
   v0.1.4-alpha: original U1024 followed immediately by U256, no reset.
   Limit the guest change to U256's loading-check failure branch; on check 1
   geometry mismatch save the original snapshot, issue exactly one existing
@@ -177,3 +177,16 @@ is advice only; no new test staged or run.
 - C8-EDL-07 [ ] Smith invokes the diagnostic once from a fresh VDPlet boot;
   collect both witnesses and report recovery versus changed reply, timeout,
   or non-reproduction. No flash, hardware fault induction or stock rerun.
+
+Freeze pushed: `3881a7dae5f9d4974e7ea07b3c31b9a2888e8f4a`.
+Generation 1344 built NURPMODE and released. Both earlier launchers reassembled
+identically. In RAM only, NURPMODE checks the pinned U256 select + JP NC
+instruction bytes and replaces only the latter's destination operand.
+The linked-instruction harness checked the unchanged U1024, U256 patch bounds,
+two normal returns without a mode-pair file, both 0/16 and 20/64 replies,
+cursor and query timeouts, exact file bytes, and preservation of the failure.
+The query and FatFS endpoints in this test are doubles, not physical hardware.
+The [Oryx card readback](../../../.build/c8-mode-r01/verify.json) verified the
+new launcher, empty arm directories and unchanged previous results. From a
+fresh v0.1.4-alpha boot, Smith runs `NURPMODE` once; no autoexec change.
+See [card instructions and record layout](../../../tools/console8/mode-readme.txt).

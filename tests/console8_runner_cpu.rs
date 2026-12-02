@@ -22,7 +22,8 @@ impl Ram {
     }
 }
 #[derive(Clone, Copy, PartialEq)]
-enum Mode { Save, CrashBeforeSave, CrashAfterSave, NoReport, Partial, BadFlags, BadTicks, WrongOffset, ShortRead }
+enum Mode { Save, CrashBeforeSave, CrashAfterSave, NoReport, Partial, BadFlags, BadTicks, WrongOffset, ShortRead,
+            StillZero, Changed20, FenceTimeout, QueryTimeout }
 struct Rig {
     runner: Vec<u8>, card: HashMap<String, Vec<u8>>, reports: HashMap<String, Vec<u8>>,
     guard: bool, runs: Vec<String>,
@@ -53,8 +54,26 @@ impl Rig {
         let mut cwd="/original".to_string();
         let mut opened:Option<String>=None;
         let mut output=String::new();
+        let mut queries=0;
         for _ in 0..6_000_000 {
             let pc=c.state.pc();
+            if pc==0x41844 {
+                queries+=1;
+                assert_eq!(queries,1);
+                c.state.reg.set24(Reg16::IX,0x2000);
+                let good=mode==Mode::Changed20;
+                m.poke(0x2027,if good {20} else {0});
+                m.poke(0x2015,if good {64} else {16});
+                m.put(0x200f,if good {&[0,2,128,1]} else {&[128,2,224,1]});
+                let timeout=matches!(mode,Mode::QueryTimeout|Mode::FenceTimeout);
+                c.state.reg.set_a(if mode==Mode::FenceTimeout {1} else {3});
+                m.put(pc as usize,&[if timeout {0xb7} else {0x37},0xc9]);
+                c.fast_execute_instruction(&mut m); c.fast_execute_instruction(&mut m); continue;
+            }
+            if pc==0x4c654 {
+                assert_eq!(queries,1);
+                m.poke(pc,0xc9); c.fast_execute_instruction(&mut m); continue;
+            }
             if pc==0x12345 {
                 assert!(opened.is_none()); assert_eq!(cwd, "/original");
                 assert_eq!(c.state.reg.get24(Reg16::HL), u32::from(output.contains("stopped:")));
@@ -65,9 +84,22 @@ impl Rig {
                 assert!(self.card.contains_key(&format!("{cwd}/ATTEMPT.TAG")));
                 let orig=format!("/NURPTEST/{}",cwd.rsplit('/').next().unwrap());
                 let prog=&self.card[&format!("{orig}/nurples.bin")];
-                assert_eq!(&m.0[0x40000..0x40000+prog.len()], prog);
+                let mut expected=prog.clone();
+                let patched=cwd=="/NURPTEST/MODE014/U256";
+                if patched {
+                    let target=m._peek24(0x59faa);
+                    assert!((0xb0000..0xb0000+self.runner.len() as u32).contains(&target));
+                    expected[0x19faa..0x19fad].copy_from_slice(&target.to_le_bytes()[..3]);
+                }
+                assert_eq!(&m.0[0x40000..0x40000+prog.len()], &expected);
                 assert_eq!(m.string(c.state.reg.get24(Reg16::HL) as usize), "");
                 self.runs.push(cwd.clone());
+                if patched && mode!=Mode::Save {
+                    m.put(0x4c379,&[4,1,0,16,128,2,0,224,1,0]);
+                    // Failed select returns NC. Run the actual guest JP NC.
+                    m.poke(pc,0xb7);c.fast_execute_instruction(&mut m);
+                    c.state.set_pc(0x59fa9);continue;
+                }
                 if mode==Mode::CrashBeforeSave {return output}
                 if mode!=Mode::NoReport {
                     let mut data=self.reports[&orig].clone();
@@ -113,12 +145,16 @@ impl Rig {
                         0x80=>{
                             let p=resolve(m.string(de)); assert!(opened.is_none());
                             if bc&255==6 {
-                                assert!(p.ends_with("/ATTEMPT.TAG") || p.ends_with("/RETURN.TAG"));
+                                assert!(p.ends_with("/ATTEMPT.TAG") || p.ends_with("/RETURN.TAG") || p.ends_with("/MODEPAIR.BIN"));
                                 assert!(self.card.insert(p.clone(),vec![]).is_none());
                             } else {assert_eq!(bc&255,1);assert!(self.card.contains_key(&p))}
                             opened=Some(p);0
                         }
                         0x81=>{assert!(opened.take().is_some());0}
+                        0x83=>{
+                            assert_eq!(bc,21);
+                            self.card.get_mut(opened.as_ref().unwrap()).unwrap().extend_from_slice(&m.0[de..de+bc]);0
+                        }
                         0x82=>{
                             let bytes=&self.card[opened.as_ref().unwrap()];
                             assert_eq!(bc,bytes.len());
@@ -203,5 +239,24 @@ fn main() {
             }
         }
         println!("Matched one-boot launchers: six consecutive guest returns in each; invalid, interrupted and duplicate sequences refused.");
+    }
+    if args.len()>4 {
+        for mode in [Mode::Save,Mode::StillZero,Mode::Changed20,Mode::FenceTimeout,Mode::QueryTimeout] {
+            let mut r=fresh();
+            r.runner=fs::read(&args[4]).unwrap();
+            let base="/NURPTEST/MODE014";
+            r.card.insert(format!("{base}/ARMED.TAG"),vec![]);
+            let msg=r.invoke(mode);
+            assert_eq!(r.runs,[format!("{base}/U1024"),format!("{base}/U256")]);
+            let pair=r.card.get(&format!("{base}/U256/MODEPAIR.BIN"));
+            if mode==Mode::Save {assert!(pair.is_none() && msg.contains("2/2 returned"));continue}
+            assert!(msg.contains("Mode snapshots saved") && msg.contains("stopped:"));
+            let data=pair.unwrap();
+            assert_eq!(&data[..12],b"MDP1\x00\x10\x80\x02\x00\xe0\x01\x00");
+            assert_eq!(data[12],match mode {Mode::FenceTimeout=>1,Mode::QueryTimeout=>3,_=>0});
+            assert_eq!(&data[13..],match mode {Mode::StillZero=>&data[4..12],Mode::Changed20=>&[20,64,0,2,0,128,1,0],_=>&[0;8]});
+            assert!(!r.card.contains_key(&format!("{base}/U256/RETURN.TAG")));
+        }
+        println!("MODE probe: two-launch pass, retained 0, changed 20, both timeouts passed.");
     }
 }

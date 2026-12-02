@@ -69,6 +69,21 @@ next:
     ld b,5
     call bytes_equal
     jp nz,failed
+    .if mode_diag
+    ld hl,(ix+9)
+    ld de,p2
+    or a
+    sbc hl,de
+    jr nz,no_patch
+    ld hl,059fa5h             ; unique select call + JP NC in the pinned U256
+    ld de,expected_branch
+    ld b,8
+    call bytes_equal
+    jp nz,failed
+    ld hl,mode_probe
+    ld (059faah),hl           ; only the failure destination, only in guest RAM
+no_patch:
+    .endif
     ld de,attempt
     call mark_new
     jp nz,failed
@@ -82,6 +97,18 @@ next:
     ld hl,empty
     call guest
     pop ix
+    .if mode_diag
+    ld a,(probe_io)
+    or a
+    jr z,no_probe_result
+    ld hl,not_saved
+    cp 2
+    jr nz,print_probe
+    ld hl,probe_saved
+print_probe:
+    call puts
+no_probe_result:
+    .endif
     call cd_arm
     jp nz,failed
     ld de,report
@@ -174,11 +201,15 @@ stat_file:
 ; First nine bytes match the cold launcher's fields used by check_report.
 arms: dl u1,144408,72,p1
     dl u2,144408,72,p2
+    .if mode_diag
+    dl 0
+    .else
     dl u3,144408,72,p3
     dl a1,144408,512,p4
     dl a2,144408,512,p5
     dl s1,144431,512,p6
     dl 0
+    .endif
 u1: asciz "U1024"
 u2: asciz "U256"
 u3: asciz "U512"
@@ -191,9 +222,13 @@ p3: asciz "/NURPTEST/U512/nurples.bin"
 p4: asciz "/NURPTEST/A512/nurples.bin"
 p5: asciz "/NURPTEST/A256/nurples.bin"
 p6: asciz "/NURPTEST/SYNC/nurples.bin"
-    .if vdpl
+    .if mode_diag
+base: asciz "/NURPTEST/MODE014"
+    .endif
+    .if vdpl-mode_diag
 base: asciz "/NURPTEST/VDPL014"
-    .else
+    .endif
+    .if 1-vdpl
 base: asciz "/NURPTEST/STOCK"
     .endif
 armed: asciz "ARMED.TAG"
@@ -204,7 +239,12 @@ returned: asciz "RETURN.TAG"
 report: asciz "DEADLINE.BIN"
 running: asciz "Running "
 newline: db 13,10,0
+    .if mode_diag
+finished: db "2/2 returned; no startup mismatch reproduced.",13,10,0
+    include "mode_probe.inc"
+    .else
 finished: db "6/6 returned; reports saved. Suite complete.",13,10,0
+    .endif
 errmsg: db "Suite stopped: keep evidence; do not restart.",13,10,0
 magic: db "EDL1"
 header: db "MOS",0,1
