@@ -311,6 +311,7 @@ Visual confirmation is pending.
 
 Stock hardware follow-up: [Console8 six-boot deadline comparison](console8.md).
 Next fixture comparison: [omit redundant sprite frame selections](pose/frame-delta.md).
+Stock VDP follow-up: [keep changed-frame sends and isolate the streamed Earth artwork](pose/stock-no-jit.md).
 
 **Earth air markers, R02 placement review (2026-11-23).** In R01 Smith
 saw small ships using the existing side-to-side movement, but no mediums or

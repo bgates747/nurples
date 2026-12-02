@@ -4,20 +4,44 @@ Smith directed this follow-up after accepting changed-frame sends. Run the
 existing unattended U256 direct changed-frame workload on upstream stock
 Bistromathics. Leave the commissioned EMOS, P4 and startup files unchanged.
 
-- [ ] Reproduce the accepted changed-frame guest before applying the fixture-only
+- [x] Reproduce the accepted changed-frame guest before applying the fixture-only
   change. Skip opening/prefetching the Earth texture, its per-row reads, uploads
   and plots. Keep the streamed section's logical row count and handoff to the
   resident closing strips. Keep viewport scrolling, tiles, actor updates and
   spawns, changed-frame pose sends, music polling and VBlank instrumentation.
-- [ ] Pin the guest, stock VDP and production return image with the current
+- [x] Pin the guest, stock VDP and production return image with the current
   commissioned runner. Use a fresh report destination, reset the mainboard
   before the timed run, collect and validate EDL1, then restore and check in.
-- [ ] Report all and dense (eight or more eligible poses) missed VBlanks and
+- [x] Report all and dense (eight or more eligible poses) missed VBlanks and
   their denominators from EDL1. Require zero streamed read/upload events and
   compare the per-update pose workload to the accepted changed-frame replay.
-  Record visible sprite/top-line/incoming-row scanout defects on the physical
-  display separately, or mark them unobserved. No inference from frame skips.
+- [ ] Record visible sprite/top-line/incoming-row scanout defects on the
+  physical display separately. No inference from frame skips.
 
 This is a private measurement fixture, not a change to the shipping game.
 The existing textured replay used different VDP firmware; its measured results
 are context, not a stock-VDP A/B control.
+
+## Olimex R01 — 2026-12-02
+
+Stock Bistromathics app1 (`02c59b882d5d4289dd373e85020e6554dbe7193a222e60861338d8064a36910f`),
+with production EMOS and P4 unchanged. The runner rebooted the mainboard
+before the fixture and confirmed the same boot afterward.
+
+- **Frame skips:** 0 / 4,544 VBlanks overall; 0 / 636 in dense updates
+  (at least eight eligible poses). Every update reached its wait before its
+  VBlank. Serial pace totals and the independent trace agreed.
+- **Workload:** zero traced artwork reads and zero SD or upload deadline
+  edges. Exact per-update formation pose/send counts matched the textured
+  changed-frame replay: 22,754 eligible poses; 2,827 frame selects sent,
+  19,927 omitted, and 48,335 total eligible pose sends. No gameplay
+  or sprite-density change was needed to achieve the timing result.
+- **Scanout:** Oryx cue returned success; visual verdict pending. The
+  trace neither measures nor rules out sprite or scanline artifacts.
+
+Frozen contract-1 job SHA-256 `5f789b5b4e299bd4ebed47cdb7001aec069a1beb9068d99e2e1291d6219eb7ad`.
+Private evidence: `.build/olimex/deployments/earth-stock-no-jit-r01/evidence/`;
+`run-no-jit/results/DEADLINE.BIN` SHA-256
+`a9155c377abdb8ce75c52762646d568c273357ea03d304710426d632cf8d5892`.
+Production VDPlet v0.1.4-alpha was restored and verified on app0. The
+scheduler confirmed release after joined handback.
