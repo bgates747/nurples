@@ -67,6 +67,16 @@ If two events share a cell, the ground activates first, then the sprite.
 Both use the existing fully-scrolled-in timing. Hiding either drawing pass
 in a diagnostic build does not disable spawns.
 
+## Stock VDP formation reference
+
+Earth's [staggered map](levels/01/staggered.tmx) is a tested upper-end
+reference: 12 ships per wave, staggered into six ranks of two. On stock
+Bistromathics with a resident starfield and no streamed Earth artwork, it
+showed no scroll shudder, scanline errors, or missed VBlanks. Use the layout
+as a guide to keeping sprites from piling onto the same scanlines as they
+move, not as a universal ship-count limit.
+[Test results](../docs/tasks/EARTH-001/pose/stock-no-jit.md#follow-up--staggered-enemy-formations).
+
 ## Migration and checks
 
 Move files and repair references first; verify that compiled map bytes and
