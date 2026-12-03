@@ -183,4 +183,12 @@ terrain layer add load.
 
 Evidence: `evidence/attempt-run-no-jit-04/`, including `replace-reports.json`,
 `edl1-score.json`, `results/DEADLINE.BIN` and joined completion.
-The same Olimex grant remains active and stock Bistromathics remains installed.
+Smith kept stock Bistromathics installed and held the reservation after this run.
+
+**Bench closeout, 2026-12-03:** After committing and pushing the test
+results and level-design guidance (`162a211`), restored and verified
+production VDPlet v0.1.4-alpha on app0. The joined handback confirmed
+responsive MOS, idle transfers, listener offline, and free serial handles.
+Receipts: `production-return-r01/return-production/` and
+`checkin-delivery.json` in the same deployment directory. The scheduler
+confirmed Nurples' reservation was released to Wolf3dOrig.
