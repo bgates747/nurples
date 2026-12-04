@@ -14,6 +14,80 @@ The ordinary dev build and both aligned fixtures draw the Kenney Structures
 layer with the regular tile renderer. Spawn markers are independent even when
 placed over a structure. The original baked-strip description below is historical.
 
+**Next Earth art audition:** [Draw the staggered map's two tile layers](#draw-the-staggered-maps-two-tile-layers--approved-audition).
+
+## Draw the staggered map's two tile layers — approved audition
+
+Use the same stock-VDP tile draw routine twice on the same incoming scanline:
+draw `Tiles-background` from the Earth Background sheet, then `Tiles` from
+Future Earth. `Spawns` still reads Future Earth marker IDs and dispatches at
+the existing row-admission boundary. It does not draw or add another pass.
+This keeps the artwork editable by layer in Tiled without adding a streamed
+texture or a second scroll. Scope: a private playable staggered audition,
+with the ordinary campaign and historical benchmark inputs unchanged.
+
+### Source and design
+
+- Oryx `nurples-level-design/level-design/levels/01/staggered.tmx`, SHA-256
+  `0d57c2718237f9b65373414d329134d9a8c1dd4d7d75a0ad96c400315cd1cba5`
+  after the authoring correction. It has 16 columns, 256 rows, and exactly two external tilesets:
+  Future Earth at `firstgid=1`, Earth Background at `firstgid=257`.
+  All 4,096 background cells are filled, `Tiles` has 396 placements, and
+  `Spawns` has 60 markers. Use fresh saved inputs when preparing the build;
+  retain a hashed snapshot of the TMX, both TSX/PNG pairs, and any references.
+- Smith directed correction of seven Earth Background references formerly
+  on `Tiles`, using fully opaque local IDs 33, 36, 37 and 38. At `(10,221)`,
+  `(8,222)`, `(10,222)`, `(9,223)`, `(10,223)`, `(9,224)` and `(10,224)`,
+  the live map now places those tiles on `Tiles-background` instead.
+  Tiled's before/after tile-layer PNGs were byte-identical, both SHA-256
+  `b2729106d72328f910685d4d64322f7ecf481d913241fbaf78668e06fce66b2e`.
+  The compiler should reject future cross-sheet references rather than
+  normalize them. Before-edit copy: Oryx
+  `/tmp/nurples-two-layer-preview-Eh5cc04S/before.tmx`.
+- Extend the Earth reader/compiler in `nurples_tools/earth_city.py` and
+  `nurples_tools/maps.py`. Use one bottom-up row cadence and two byte planes.
+  Resolve GIDs against each layer's sheet, reserve runtime byte 0 for empty,
+  and reject unsupported flags or unrepresentable IDs. Reuse `Spawns`
+  validation and the existing event stream; the background creates no
+  events or collision records. Verify the compiled ordered event stream
+  against the authored map at every row.
+- In `nurples_tools/current_assets.py`, reuse the existing 16×16 crop,
+  canonical RGBA2222 encoder and AGNB record writer for both sheets. Upload
+  referenced tiles once at startup under distinct aligned bitmap banks
+  (existing foreground `0x0600`, proposed background `0x0700`; check all
+  live reservations at link/build time). No second game texture record set,
+  migration of historical bank IDs, or new upload mechanism. Keep the
+  accepted resident starfield beneath the terrain where it is transparent;
+  the locked `Background` image in Tiled is a design reference in this arm.
+- Factor the bitmap select/plot column loop in `src/asm/tiles.inc` into one
+  row-draw routine. An optional lower row calls it with the lower bank,
+  then the upper row calls it with the upper bank, using the same Y and
+  reset X. Skip empty cells in the two-layer path, especially the largely
+  empty upper plane. Scroll once, advance both planes in lockstep once
+  every 16 successful steps, and dispatch spawns only once. Bind the
+  optional pass at level setup and ensure it is clear on single-layer
+  entry, restart, and drain. Preserve changed-frame sends and the staggered
+  formation timing. Do not use an extra AGNB read or VDP command interpreter.
+  A baked pair atlas would need up to 431 combinations before pixel
+  deduplication in this snapshot, exceeding one existing 8-bit bank;
+  it is not the first approach to qualify.
+
+- EARTH-001-LAYERS-01 [x] Smith approved implementation after committing and
+  pushing the current work as a rollback point. Use the corrected live map.
+  The seven cross-sheet placements are resolved.
+
+- EARTH-001-LAYERS-02 [ ] Implement the optional second draw using the shared
+  row loop, compile the audition and stage a matched `nurples.bin` and
+  `game.agnb` separately from the current playable build. Verify order,
+  transparency, blank skipping, one advance/dispatch per row, bottom-up
+  ordering, drain and reset, and unchanged single-layer layout and behavior.
+
+- EARTH-001-LAYERS-03 [ ] Compare compiled foreground-over-background
+  output against the corrected Tiled source, including the seven moved placements.
+  Prepare a stopped Oryx review so Smith can check the scroll visually.
+  Do not alter firmware or run on the physical bench; any stock-hardware
+  scanout or deadline measurement is a separate follow-up.
+
 ## Shared VDPL development target — November 30
 
 New or resumed VDPL development tests use only the
