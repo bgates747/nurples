@@ -1,23 +1,22 @@
 {
-    "activeFile": "level.tmx",
+    "activeFile": "",
     "expandedProjectPaths": [
         "."
     ],
     "fileStates": {
         "/home/smith/Agon/mystuff/nurples-level-design/level-design/assets/tilesets/dg/dg0.tsx": {
-            "scaleInDock": 1
+            "scaleInDock": 2.7388
         },
         "level.tmx": {
-            "scale": 2.1542,
-            "selectedLayer": 0,
+            "scale": 3.2763,
+            "selectedLayer": 2,
             "viewCenter": {
-                "x": 141.1196731965463,
-                "y": 2013.740599758611
+                "x": 112.32182645056926,
+                "y": 2629.7958062448492
             }
         }
     },
     "openFiles": [
-        "level.tmx"
     ],
     "project": "proving-ground.tiled-project",
     "recentFiles": [
