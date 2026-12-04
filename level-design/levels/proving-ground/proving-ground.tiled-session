@@ -1,0 +1,25 @@
+{
+    "activeFile": "",
+    "expandedProjectPaths": [
+        "."
+    ],
+    "fileStates": {
+        "/home/smith/Agon/mystuff/nurples-level-design/level-design/assets/tilesets/dg/dg0.tsx": {
+            "scaleInDock": 2.7388
+        },
+        "level.tmx": {
+            "scale": 3.2763,
+            "selectedLayer": 2,
+            "viewCenter": {
+                "x": 112.32182645056926,
+                "y": 2629.7958062448492
+            }
+        }
+    },
+    "openFiles": [
+    ],
+    "project": "proving-ground.tiled-project",
+    "recentFiles": [
+        "level.tmx"
+    ]
+}

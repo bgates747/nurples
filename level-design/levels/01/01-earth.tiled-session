@@ -1,38 +1,137 @@
 {
     "activeFile": "staggered.tmx",
     "expandedProjectPaths": [
-        "."
+        "assets/PUNY_WORLD_v1",
+        "assets/future-earth",
+        ".",
+        "assets/PUNY_WORLD_v1/Tiled",
+        "assets"
     ],
+    "file.lastUsedOpenFilter": "All Files (*)",
     "fileStates": {
-        "staggered.tmx": {
-            "scale": 4.1449,
-            "selectedLayer": 2,
+        "/home/smith/Agon/mystuff/nurples-level-design/level-design/assets/tilesets/tiny-city/tiny-city.tsx": {
+            "scaleInDock": 2.7488,
+            "scaleInEditor": 1
+        },
+        "assets/PUNY_WORLD_v1/Tiled/punyworld-overworld-tiles.tsx": {
+            "scaleInDock": 2.6162,
+            "scaleInEditor": 1
+        },
+        "assets/PUNY_WORLD_v1/Tiled/samplemap1.tmj": {
+            "scale": 0.8039374999999999,
+            "selectedLayer": 0,
             "viewCenter": {
-                "x": 110.25597722502353,
-                "y": 3731.815001568192
+                "x": 399.90670916582457,
+                "y": 436.6011039415378
+            }
+        },
+        "assets/PUNY_WORLD_v1/Tiled/samplemap2.tmj": {
+            "scale": 1.3398958333333333,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 239.94402549949467,
+                "y": 240.31718883619686
+            }
+        },
+        "assets/PUNY_WORLD_v1/Tiled/samplemap3.tmj": {
+            "scale": 1.3398958333333333,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 239.94402549949467,
+                "y": -34.33102697659956
+            }
+        },
+        "assets/PUNY_WORLD_v1/Tiled/samplemap4.tmj": {
+            "scale": 1.3398958333333333,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 239.94402549949467,
+                "y": 240.31718883619686
+            }
+        },
+        "assets/PUNY_WORLD_v1/Tiled/samplemap5.tmj": {
+            "scale": 1.3398958333333333,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 239.94402549949467,
+                "y": 240.31718883619686
+            }
+        },
+        "assets/future-earth/building-extensions.tsx": {
+            "scaleInDock": 1,
+            "scaleInEditor": 5.5604
+        },
+        "assets/future-earth/civic.tsx": {
+            "scaleInDock": 5.096,
+            "scaleInEditor": 6.46
+        },
+        "assets/future-earth/earth-background.tsx": {
+            "scaleInDock": 2.2873,
+            "scaleInEditor": 1
+        },
+        "assets/future-earth/future-earth.tsx": {
+            "scaleInDock": 2.5115
+        },
+        "assets/future-earth/industrial.tsx": {
+            "scaleInDock": 3.6853,
+            "scaleInEditor": 6.46
+        },
+        "earth.tmx": {
+            "scale": 3.5972,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 163.59946625152895,
+                "y": 90.62604247748247
+            }
+        },
+        "earth_background.tmx": {
+            "scale": 3.5972,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 128.85021683531636,
+                "y": 143.44490159012562
             }
         },
         "level.tmx": {
-            "scale": 4.1449,
+            "scale": 0.5145,
             "selectedLayer": 2,
             "viewCenter": {
-                "x": 131.12499698424568,
-                "y": 3680.185287944221
+                "x": -141.885325558795,
+                "y": 2886.2973760932946
             }
         },
-        "../../assets/tilesets/tiny-city/tiny-city.tsx": {
-            "scaleInDock": 2.7488,
-            "scaleInEditor": 1
+        "staggered.tmx": {
+            "scale": 1.7135,
+            "selectedLayer": 1,
+            "viewCenter": {
+                "x": -344.908082871316,
+                "y": -29.180040852057232
+            }
         }
     },
+    "map.height": 16,
     "map.lastUsedFormat": "tmx",
+    "map.renderOrder": "3",
+    "map.tileHeight": 16,
+    "map.tileWidth": 16,
+    "map.width": 16,
     "openFiles": [
-        "staggered.tmx"
+        "staggered.tmx",
+        "assets/future-earth/earth-background.tsx"
     ],
     "project": "01-earth.tiled-project",
     "recentFiles": [
+        "assets/future-earth/earth-background.tsx",
         "staggered.tmx",
-        "level.tmx",
-        "../../assets/tilesets/tiny-city/tiny-city.tsx"
+        "earth.tmx",
+        "assets/PUNY_WORLD_v1/Tiled/punyworld-overworld-tiles.tsx",
+        "earth_background.tmx",
+        "assets/future-earth/building-extensions.tsx",
+        "assets/PUNY_WORLD_v1/Tiled/samplemap5.tmj",
+        "assets/PUNY_WORLD_v1/Tiled/samplemap4.tmj",
+        "assets/PUNY_WORLD_v1/Tiled/samplemap3.tmj",
+        "assets/PUNY_WORLD_v1/Tiled/samplemap2.tmj",
+        "assets/PUNY_WORLD_v1/Tiled/samplemap1.tmj",
+        "assets/future-earth/industrial.tsx"
     ]
 }
